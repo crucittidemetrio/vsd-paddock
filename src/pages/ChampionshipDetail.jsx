@@ -13,6 +13,7 @@ import { formatDate } from '../utils/format';
 import { api } from '../api/client';
 import { usePageMeta } from '../hooks/usePageMeta';
 import AdjMark from '../components/shared/AdjMark';
+import DsqMark from '../components/shared/DsqMark';
 import styles from './ChampionshipDetail.module.css';
 
 // Stato gara nella griglia Round (prima mostrava i valori grezzi del DB:
@@ -240,11 +241,14 @@ export default function ChampionshipDetail() {
                             {s.races_count > 0 && <PosDelta delta={deltas[s.driver_id || s.driver_name_external || s.display_name]} />}
                           </td>
                           <td>
-                            <DriverDisplay
-                              driver={s}
-                              driverInfo={driverMap[s.driver_id]}
-                              size={28}
-                            />
+                            <span className={styles.dsqWrap}>
+                              <DriverDisplay
+                                driver={s}
+                                driverInfo={driverMap[s.driver_id]}
+                                size={28}
+                              />
+                              <DsqMark championship={championship} row={s} className={styles.dsqBadge} />
+                            </span>
                           </td>
                           <td className={styles.num}>
                             <strong>{s.total_points}</strong>

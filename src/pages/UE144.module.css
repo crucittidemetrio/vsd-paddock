@@ -847,3 +847,7 @@
 
 /* Correzione punti (PA stile SimGrid), 11/11/2026 */
 .adjMark { margin-left: 6px; font-size: 0.75em; font-weight: 600; cursor: help; }
+
+/* DSQ campionato stile SimGrid (abbandono), 11/11/2026 */
+.dsqWrap { display: inline-flex; align-items: center; gap: 10px; }
+.dsqBadge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e0482c; color: #fff; font-size: 0.7em; font-weight: 700; letter-spacing: .04em; cursor: help; }

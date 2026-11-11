@@ -9,6 +9,7 @@ import Avatar from '../components/shared/Avatar';
 import { useConsentedDriverPhoto } from '../hooks/useConsent';
 import IncidentReportSection from '../components/shared/IncidentReportSection';
 import AdjMark from '../components/shared/AdjMark';
+import DsqMark from '../components/shared/DsqMark';
 import styles from './UE144.module.css';
 
 const SIMGRID_URL = 'https://www.thesimgrid.com/championships/26197';
@@ -449,7 +450,10 @@ function StandingsSection({ championshipId, seasonLabel }) {
                           <span className={styles.stPosBadge}>{s.position}</span>
                         </td>
                         <td>
-                          <DriverCell driver={s} driverInfo={driverMap[s.driver_id]} />
+                          <span className={styles.dsqWrap}>
+                            <DriverCell driver={s} driverInfo={driverMap[s.driver_id]} />
+                            <DsqMark championship={data?.championship} row={s} className={styles.dsqBadge} />
+                          </span>
                         </td>
                         <td className={styles.stNum}>
                           <strong>{s.total_points}</strong>
