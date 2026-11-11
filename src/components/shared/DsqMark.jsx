@@ -1,12 +1,20 @@
 import { findDsq } from '../../utils/dsq';
 
-// Badge DSQ accanto al nome in classifica, come su SimGrid.
+// Stato iscrizione accanto al nome in classifica:
+// - RIT (grigio): ritirato dal campionato o mai partito — fatto amministrativo;
+// - DSQ (rosso): squalifica disciplinare (scala penalità del regolamento).
+// Su SimGrid entrambi i casi risultano "Disqualified": qui li distinguiamo.
 export default function DsqMark({ championship, row, className }) {
-  const dsq = findDsq(championship, row);
-  if (!dsq) return null;
+  const entry = findDsq(championship, row);
+  if (!entry) return null;
+  const isRit = (entry.status || 'DSQ') === 'RIT';
   return (
-    <span className={className} title={dsq.reason || 'Squalificato dal campionato'}>
-      DSQ
+    <span
+      className={className}
+      title={entry.reason || (isRit ? 'Ritirato dal campionato' : 'Squalificato dal campionato')}
+      style={isRit ? { background: 'var(--text-muted, #6b7280)' } : undefined}
+    >
+      {isRit ? 'RIT' : 'DSQ'}
     </span>
   );
 }
