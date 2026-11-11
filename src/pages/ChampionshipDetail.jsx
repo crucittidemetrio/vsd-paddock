@@ -12,6 +12,7 @@ import PointsProgressionChart from '../components/championship/PointsProgression
 import { formatDate } from '../utils/format';
 import { api } from '../api/client';
 import { usePageMeta } from '../hooks/usePageMeta';
+import AdjMark from '../components/shared/AdjMark';
 import styles from './ChampionshipDetail.module.css';
 
 // Stato gara nella griglia Round (prima mostrava i valori grezzi del DB:
@@ -247,6 +248,7 @@ export default function ChampionshipDetail() {
                           </td>
                           <td className={styles.num}>
                             <strong>{s.total_points}</strong>
+                            <AdjMark adjustments={s.points_adjustments} className={styles.adjMark} />
                             {s.dropped_points != null && (
                               <span
                                 className={styles.droppedMark}

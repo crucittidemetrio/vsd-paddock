@@ -844,3 +844,6 @@
   padding: 8px 12px;
   font: inherit;
 }
+
+/* Correzione punti (PA stile SimGrid), 11/11/2026 */
+.adjMark { margin-left: 6px; font-size: 0.75em; font-weight: 600; cursor: help; }

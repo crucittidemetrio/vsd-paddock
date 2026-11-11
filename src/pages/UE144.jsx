@@ -8,6 +8,7 @@ import { SOCIAL_LINKS } from '../utils/constants';
 import Avatar from '../components/shared/Avatar';
 import { useConsentedDriverPhoto } from '../hooks/useConsent';
 import IncidentReportSection from '../components/shared/IncidentReportSection';
+import AdjMark from '../components/shared/AdjMark';
 import styles from './UE144.module.css';
 
 const SIMGRID_URL = 'https://www.thesimgrid.com/championships/26197';
@@ -450,7 +451,10 @@ function StandingsSection({ championshipId, seasonLabel }) {
                         <td>
                           <DriverCell driver={s} driverInfo={driverMap[s.driver_id]} />
                         </td>
-                        <td className={styles.stNum}><strong>{s.total_points}</strong></td>
+                        <td className={styles.stNum}>
+                          <strong>{s.total_points}</strong>
+                          <AdjMark adjustments={s.points_adjustments} className={styles.adjMark} />
+                        </td>
                         <td className={styles.stNum}>{s.races_count}</td>
                         <td className={styles.stNum}>{s.wins || '—'}</td>
                         <td className={styles.stNum}>{s.podiums || '—'}</td>

@@ -568,3 +568,6 @@ select.adjInput option { background-color: #0e1729; color: #fff; }
 }
 .posDeltaUp { color: #34d399; }
 .posDeltaDown { color: #f87171; }
+
+/* Correzione punti (PA stile SimGrid), 11/11/2026 */
+.adjMark { margin-left: 6px; font-size: 0.75em; font-weight: 600; cursor: help; }
