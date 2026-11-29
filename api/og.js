@@ -1,34 +1,32 @@
-// Edge Function — inietta Open Graph / Twitter Card specifici per route
-// nell'index.html statico, per dare anteprime corrette quando un link
-// vsd-paddock viene condiviso su Facebook, Instagram, Discord, WhatsApp ecc.
+// Edge Function: injects route-specific Open Graph / Twitter Card tags into the
+// static index.html, so shared links get a correct preview on Discord,
+// Facebook, WhatsApp and similar.
 //
-// Perché serve: quei crawler leggono solo l'HTML iniziale, non eseguono JS.
-// Il fallback statico in index.html resta invariato e continua a coprire
-// tutte le altre route (non toccato da questo file). Qui sovrascriviamo
-// SOLO le route esplicitamente mappate in OG_MAP, o le route dinamiche
-// (race/championship-detail) risolte via backend, tramite rewrite puntuali
-// configurati in vercel.json (nessun catch-all coinvolto).
+// Why: crawlers only read the initial HTML and do not run JavaScript. The
+// static tags in index.html remain the fallback for every other route. Only the
+// routes rewritten to this function in vercel.json are affected.
 //
-// OG dinamiche (race, championship-detail): la chiamata live al backend
-// Apps Script scatta SOLO se lo User-Agent è un crawler noto (Facebook,
-// Twitter, Discord, ecc.) — un utente reale che apre /race/:id o
-// /championships/:id passa dritto, senza chiamata aggiuntiva, esattamente
-// come oggi. Questo evita di consumare quota Apps Script (limitata su
-// account consumer) su ogni singola visita reale.
+// Dynamic previews (race, championship-detail) query a backend only when the
+// User-Agent is a known crawler: real visitors get the page with no extra call.
+//   - championship-detail: Supabase Edge Function championships-list (public)
+//   - race: still the legacy Apps Script backend (not migrated yet)
 export const config = { runtime: 'edge' };
 
 const SITE = 'https://vsd-paddock.vercel.app';
+const TEAM_SLUG = 'vsd';
+const BACKEND_TIMEOUT_MS = 4000;
 
-// Stesso env var usato dal frontend Vite in build — Vercel lo espone
-// anche a runtime alle Edge Functions, non solo al build client.
+// Same env vars the Vite frontend uses at build time; Vercel also exposes them
+// to Edge Functions at runtime. The anon key is public by design.
 const API_URL = process.env.VITE_API_URL;
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 
 const BOT_UA_RE =
   /facebookexternalhit|Facebot|Twitterbot|Discordbot|WhatsApp|TelegramBot|LinkedInBot|Slackbot|SkypeUriPreview|Pinterest|redditbot|vkShare|Applebot|Googlebot|W3C_Validator/i;
 
-// Stringhe di default effettivamente presenti oggi in index.html.
-// Se cambi il testo default in index.html, aggiorna anche questi valori
-// (sostituzione per corrispondenza esatta di stringa, non regex).
+// Default strings currently found in index.html. Replacement is by exact string
+// match: if you change a default there, update it here too.
 const DEFAULTS = {
   title: 'VSD Paddock — Virtual Sim Driver | Italian Sim Racing Team',
   ogTwitterTitle: 'Virtual Sim Driver — Italian Sim Racing Team',
@@ -48,7 +46,7 @@ const OG_MAP = {
   ue144: {
     title: "Ultimate Endurance 144' — VSD Racing",
     description:
-      'Campionato endurance VSD su Le Mans Ultimate. 6 round, 3 classi, piloti singoli. Iscrizioni aperte a tutti su SimGrid.',
+      'Campionato endurance VSD su Le Mans Ultimate, 3 classi, piloti singoli. Stagione 2026 conclusa: classifiche e risultati.',
     image: `${SITE}/ue144.banner.jpg`,
     imageWidth: '1536',
     imageHeight: '1024',
@@ -57,7 +55,7 @@ const OG_MAP = {
   'clash-of-classes': {
     title: 'Clash of Classes — GTE vs GT3 | VSD',
     description:
-      'VSD Clash of Classes: mini-campionato esibizione GTE vs GT3 su Le Mans Ultimate. 3 round — Silverstone, Imola, Spa-Francorchamps. Aperto a tutta la community.',
+      'VSD Clash of Classes: mini-campionato esibizione GTE vs GT3 su Le Mans Ultimate. Silverstone, Imola e Spa-Francorchamps. Campionato concluso.',
     image: `${SITE}/GTE-vs-GT3-Clash-of-Classes.banner.jpg`,
     imageWidth: '1536',
     imageHeight: '1024',
@@ -119,11 +117,9 @@ const OG_MAP = {
   },
 };
 
-// POST verso il backend Apps Script, stesso protocollo di src/api/realApi.js
-// (body JSON in text/plain per evitare preflight CORS). token: null → ctx
-// anonimo lato backend, sufficiente per races.get e championships.list che
-// sono già letture pubbliche.
-async function fetchBackend_(action, payload) {
+// Legacy Apps Script protocol (text/plain body avoids a CORS preflight).
+// token: null means anonymous context, enough for races.get.
+async function fetchLegacy_(action, payload) {
   if (!API_URL) return null;
   try {
     const res = await fetch(API_URL, {
@@ -138,11 +134,40 @@ async function fetchBackend_(action, payload) {
   }
 }
 
+async function fetchChampionships_() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return [];
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/championships-list`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      },
+      body: JSON.stringify({ team_slug: TEAM_SLUG }),
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
+    });
+    const json = await res.json();
+    return (json && json.ok && json.data && json.data.championships) || [];
+  } catch {
+    return [];
+  }
+}
+
+function championshipDescription_(champ) {
+  const label = ['Campionato', champ.sim, champ.season && `stagione ${champ.season}`]
+    .filter(Boolean)
+    .join(' ');
+  if (champ.status === 'completed') return `${label} concluso. Classifiche finali, round e risultati su VSD Paddock.`;
+  if (champ.status === 'cancelled') return `${label} annullato. Dettagli su VSD Paddock.`;
+  return `${label} su VSD Paddock. Classifiche, round e risultati.`;
+}
+
 async function resolveDynamicOg_(route, id) {
   if (!id) return null;
 
   if (route === 'race') {
-    const data = await fetchBackend_('races.get', { race_id: id });
+    const data = await fetchLegacy_('races.get', { race_id: id });
     const race = data && data.race;
     if (!race) return null;
     return {
@@ -151,30 +176,65 @@ async function resolveDynamicOg_(route, id) {
         `Risultati, classifica e best lap${race.round ? ` — Round ${race.round}` : ''} di ` +
         `${race.championship_name || 'questa gara'} su VSD Paddock.`,
       image: race.poster_url || `${SITE}/og-image.jpg`,
-      imageWidth: '1200',
-      imageHeight: '630',
-      url: `${SITE}/race/${id}`,
+      imageWidth: race.poster_url ? null : DEFAULTS.ogImageWidth,
+      imageHeight: race.poster_url ? null : DEFAULTS.ogImageHeight,
+      url: `${SITE}/race/${encodeURIComponent(id)}`,
     };
   }
 
   if (route === 'championship-detail') {
-    const data = await fetchBackend_('championships.list', {});
-    const list = (data && data.championships) || [];
-    const champ = list.find(c => String(c.id) === String(id));
+    const list = await fetchChampionships_();
+    // Some ids contain spaces, which may reach us still percent-encoded.
+    const champ = list.find((c) => String(c.id) === id || encodeURIComponent(String(c.id)) === id);
     if (!champ) return null;
     return {
       title: `${champ.name || 'Campionato'} — VSD Paddock`,
-      description:
-        `Campionato${champ.sim ? ' ' + champ.sim : ''}${champ.season ? ' stagione ' + champ.season : ''} ` +
-        `su VSD Paddock. Classifiche, round e risultati in tempo reale.`,
+      description: championshipDescription_(champ),
       image: champ.banner_url || `${SITE}/og-image.jpg`,
-      imageWidth: '1200',
-      imageHeight: '630',
-      url: `${SITE}/championships/${id}`,
+      // Banner sizes vary and are not stored: better no size than a wrong one.
+      imageWidth: champ.banner_url ? null : DEFAULTS.ogImageWidth,
+      imageHeight: champ.banner_url ? null : DEFAULTS.ogImageHeight,
+      url: `${SITE}/championships/${encodeURIComponent(champ.id)}`,
     };
   }
 
   return null;
+}
+
+function escapeHtml_(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+// Replacer functions keep "$" sequences in the data from being interpreted.
+function injectOg_(html, data) {
+  const attr = (value) => `content="${escapeHtml_(value)}"`;
+  const swap = (source, from, to) => source.replaceAll(from, () => to);
+
+  let out = swap(html, `<title>${DEFAULTS.title}</title>`, `<title>${escapeHtml_(data.title)}</title>`);
+  out = swap(out, `content="${DEFAULTS.ogTwitterTitle}"`, attr(data.title));
+  out = swap(out, `content="${DEFAULTS.metaDescription}"`, attr(data.description));
+  out = swap(out, `content="${DEFAULTS.ogDescription}"`, attr(data.description));
+  out = swap(out, `content="${DEFAULTS.twitterDescription}"`, attr(data.description));
+  out = swap(out, `content="${DEFAULTS.ogTwitterImage}"`, attr(data.image));
+
+  for (const [prop, fallback, value] of [
+    ['og:image:width', DEFAULTS.ogImageWidth, data.imageWidth],
+    ['og:image:height', DEFAULTS.ogImageHeight, data.imageHeight],
+  ]) {
+    const tag = `<meta property="${prop}" content="${fallback}" />`;
+    out = swap(out, tag, value ? `<meta property="${prop}" ${attr(value)} />` : '');
+  }
+
+  out = swap(out, `<meta property="og:url" content="${DEFAULTS.ogUrl}" />`, `<meta property="og:url" ${attr(data.url)} />`);
+  return swap(
+    out,
+    `<link rel="canonical" href="${DEFAULTS.ogUrl}" />`,
+    `<link rel="canonical" href="${escapeHtml_(data.url)}" />`
+  );
 }
 
 export default async function handler(request) {
@@ -182,7 +242,7 @@ export default async function handler(request) {
   const route = url.searchParams.get('route');
   const id = url.searchParams.get('id');
 
-  let data = OG_MAP[route];
+  let data = Object.hasOwn(OG_MAP, route) ? OG_MAP[route] : null;
 
   if (!data && id && (route === 'race' || route === 'championship-detail')) {
     const ua = request.headers.get('user-agent') || '';
@@ -194,22 +254,7 @@ export default async function handler(request) {
   const htmlRes = await fetch(new URL('/index.html', url.origin));
   let html = await htmlRes.text();
 
-  if (data) {
-    html = html
-      .replace(`<title>${DEFAULTS.title}</title>`, `<title>${data.title}</title>`)
-      .replaceAll(`content="${DEFAULTS.ogTwitterTitle}"`, `content="${data.title}"`)
-      .replace(`content="${DEFAULTS.metaDescription}"`, `content="${data.description}"`)
-      .replace(`content="${DEFAULTS.ogDescription}"`, `content="${data.description}"`)
-      .replace(`content="${DEFAULTS.twitterDescription}"`, `content="${data.description}"`)
-      .replaceAll(`content="${DEFAULTS.ogTwitterImage}"`, `content="${data.image}"`)
-      .replace(`content="${DEFAULTS.ogImageWidth}"`, `content="${data.imageWidth}"`)
-      .replace(`content="${DEFAULTS.ogImageHeight}"`, `content="${data.imageHeight}"`)
-      .replace(`content="${DEFAULTS.ogUrl}"`, `content="${data.url}"`)
-      .replace(
-        `<link rel="canonical" href="${DEFAULTS.ogUrl}" />`,
-        `<link rel="canonical" href="${data.url}" />`
-      );
-  }
+  if (data) html = injectOg_(html, data);
 
   return new Response(html, {
     headers: { 'content-type': 'text/html; charset=utf-8' },
