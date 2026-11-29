@@ -15,6 +15,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import AdjMark from '../components/shared/AdjMark';
 import DsqMark from '../components/shared/DsqMark';
 import { findDsq } from '../utils/dsq';
+import { defaultClass } from '../utils/defaultClass';
 import styles from './ChampionshipDetail.module.css';
 
 // Stato gara nella griglia Round (prima mostrava i valori grezzi del DB:
@@ -61,13 +62,11 @@ export default function ChampionshipDetail() {
     return m;
   }, [drivers]);
 
-  // Auto-select first class when data arrives
+  // The user's pick wins; otherwise the default depends on championship status.
   const activeClass = useMemo(() => {
     if (!data?.classes?.length) return null;
-    if (selectedClass) {
-      return data.classes.find(c => c.class_name === selectedClass) || data.classes[0];
-    }
-    return data.classes[0];
+    return data.classes.find(c => c.class_name === selectedClass)
+      || defaultClass(data.classes, data.championship?.status === 'completed');
   }, [data, selectedClass]);
 
   // Variazione di posizione dopo l'ultimo round (▲▼), dai punti

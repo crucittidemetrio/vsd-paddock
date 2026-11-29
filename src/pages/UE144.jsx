@@ -10,6 +10,7 @@ import { useConsentedDriverPhoto } from '../hooks/useConsent';
 import IncidentReportSection from '../components/shared/IncidentReportSection';
 import AdjMark from '../components/shared/AdjMark';
 import DsqMark from '../components/shared/DsqMark';
+import { defaultClass } from '../utils/defaultClass';
 import styles from './UE144.module.css';
 
 // SimGrid registration page of each season, keyed by championship id. A new
@@ -383,14 +384,6 @@ const CLASS_META = {
 
 // Imported class names look like "LMGT3 - LMGT3" or "LMP2 ELMS - LMP2".
 const classLabel = (name) => String(name).split(' - ').pop();
-
-// A final table opens on the largest class in which somebody scored, so that a
-// class without a title is never the first thing shown. Tab order is unchanged.
-function defaultClass(classes, isConcluded) {
-  if (!isConcluded) return classes[0];
-  const scored = classes.filter(c => c.standings.some(s => s.total_points > 0));
-  return [...scored].sort((a, b) => b.standings.length - a.standings.length)[0] || classes[0];
-}
 
 function StandingsSection({ championshipId, seasonLabel, isConcluded }) {
   const { data, isLoading } = useChampionshipStandings(championshipId);
