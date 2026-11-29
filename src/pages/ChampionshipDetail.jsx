@@ -14,6 +14,7 @@ import { api } from '../api/client';
 import { usePageMeta } from '../hooks/usePageMeta';
 import AdjMark from '../components/shared/AdjMark';
 import DsqMark from '../components/shared/DsqMark';
+import { findDsq } from '../utils/dsq';
 import styles from './ChampionshipDetail.module.css';
 
 // Stato gara nella griglia Round (prima mostrava i valori grezzi del DB:
@@ -106,7 +107,11 @@ export default function ChampionshipDetail() {
   if (!data) return null;
 
   const { championship, classes, rounds, points_configured } = data;
-  const champion = activeClass?.standings?.[0];
+  // Disqualified/retired entries keep their table position (as on SimGrid),
+  // but cannot be champion; neither can a driver with no points.
+  const champion = activeClass?.standings?.find(
+    (s) => s.total_points > 0 && !findDsq(championship, s),
+  );
 
   return (
     <div className={styles.container}>
@@ -144,10 +149,12 @@ export default function ChampionshipDetail() {
               <span className={styles.metaItem}>{championship.format}</span>
             )}
           </div>
-          {championship.notes && (
-            <p className={styles.notes}>{championship.notes}</p>
-          )}
         </header>
+      )}
+
+      {/* Notes are shown with or without the hero banner */}
+      {championship.notes && (
+        <p className={styles.notes}>{championship.notes}</p>
       )}
 
       {/* Banner se punti non configurati */}
@@ -185,7 +192,7 @@ export default function ChampionshipDetail() {
                 emphasis
               />
               <div className={styles.championStats}>
-                {champion.total_points} pts · {champion.wins} vittorie · {champion.podiums} podi
+                {champion.total_points} pts · {champion.wins} {champion.wins === 1 ? 'vittoria' : 'vittorie'} · {champion.podiums} {champion.podiums === 1 ? 'podio' : 'podi'}
               </div>
             </div>
           )}
