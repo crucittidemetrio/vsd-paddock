@@ -12,7 +12,11 @@ import AdjMark from '../components/shared/AdjMark';
 import DsqMark from '../components/shared/DsqMark';
 import styles from './UE144.module.css';
 
-const SIMGRID_URL = 'https://www.thesimgrid.com/championships/26197';
+// SimGrid registration page of each season, keyed by championship id. A new
+// season shows "coming soon" until its link is added here.
+const SIMGRID_URLS = {
+  'chmp-lmu-ultimate-endurance-144-2026': 'https://www.thesimgrid.com/championships/26197',
+};
 
 // #351: il vecchio Google Form esterno ("VSD - Modulo reclamo",
 // apps-script/Incidents.js) è stato sostituito da un form nativo in-app
@@ -66,6 +70,7 @@ const CLASSES = [
       'Lexus RCF LMGT3',
     ],
     note: '⚠ Lista soggetta ad aggiornamento in base ai DLC disponibili',
+    openSeasonNote: true,
   },
 ];
 
@@ -98,16 +103,25 @@ export default function UE144() {
   const { championship, races, seasons, roundsTotal } = useSeason('ue144', requestedSeason);
   const championshipId = championship?.id || '';
   const seasonLabel = championship?.season || '';
+  // Registration, protests and "join" copy follow the championship status.
+  // While data is loading neither flag is set, so nothing flashes on screen.
+  const isOpen = ['upcoming', 'active'].includes(championship?.status);
+  const isConcluded = championship?.status === 'completed';
+  const simgridUrl = SIMGRID_URLS[championshipId] || '';
   const calendar = races.map((r, i) => ({
     round: `R${i + 1}`, circuit: raceCircuitName(r), date: r.date,
-    weather: r.weather, details: raceDetails(r),
+    weather: r.weather, details: raceDetails(r), cancelled: r.status === 'cancelled',
   }));
-  const firstDate = races[0]?.date;
-  const lastDate = races[races.length - 1]?.date;
+  // A cancelled round stays in the calendar but is not counted once the season is over.
+  const heldRaces = isConcluded ? races.filter(r => r.status !== 'cancelled') : races;
+  const firstDate = heldRaces[0]?.date;
+  const lastDate = heldRaces[heldRaces.length - 1]?.date;
 
   usePageMeta({
-    title: `Ultimate Endurance 144' ${seasonLabel} — Campionato Le Mans Ultimate Aperto a Tutti | VSD`.replace('  ', ' '),
-    description: `Campionato endurance gratuito su Le Mans Ultimate (LMU):${roundsTotal ? ` ${roundsTotal} round,` : ''} 3 classi (Hypercar, LMP2, LMGT3), gare da 144 minuti a pilota singolo. Aperto a tutti, nessun requisito di membership. Iscriviti su SimGrid.`,
+    title: `Ultimate Endurance 144' ${seasonLabel} — ${isOpen ? 'Campionato Le Mans Ultimate Aperto a Tutti' : 'Campionato endurance Le Mans Ultimate'} | VSD`.replace('  ', ' '),
+    description: isOpen
+      ? `Campionato endurance gratuito su Le Mans Ultimate (LMU):${roundsTotal ? ` ${roundsTotal} round,` : ''} 3 classi (Hypercar, LMP2, LMGT3), gare da 144 minuti a pilota singolo. Aperto a tutti, nessun requisito di membership. Iscriviti su SimGrid.`
+      : `Ultimate Endurance 144' ${seasonLabel}, campionato endurance VSD su Le Mans Ultimate: 3 classi, gare da 144 minuti a pilota singolo. Calendario e classifica.`,
   });
 
   return (
@@ -124,11 +138,12 @@ export default function UE144() {
           Le Mans Ultimate · Multi-Classe · Pilota Singolo
         </p>
         <div className={styles.heroOpen}>
-          <span className={styles.heroBadge}>🌍 Aperto a tutti</span>
+          {isOpen && <span className={styles.heroBadge}>🌍 Aperto a tutti</span>}
+          {isConcluded && <span className={styles.heroBadge}>🏁 Stagione {seasonLabel} conclusa</span>}
           <span className={styles.heroBadge}>👤 Single Driver Only</span>
-          {roundsTotal > 0 && (
+          {heldRaces.length > 0 && (
             <span className={styles.heroBadge}>
-              📅 {roundsTotal} round · {monthYear(firstDate)}{lastDate && monthYear(lastDate) !== monthYear(firstDate) ? ` – ${monthYear(lastDate)}` : ''}
+              📅 {heldRaces.length} round{isConcluded ? ' disputati' : ''} · {monthYear(firstDate)}{lastDate && monthYear(lastDate) !== monthYear(firstDate) ? ` – ${monthYear(lastDate)}` : ''}
             </span>
           )}
         </div>
@@ -147,8 +162,8 @@ export default function UE144() {
           </div>
         )}
         <div className={styles.heroActions}>
-          {SIMGRID_URL ? (
-            <a href={SIMGRID_URL} target="_blank" rel="noopener noreferrer"
+          {isOpen && (simgridUrl ? (
+            <a href={simgridUrl} target="_blank" rel="noopener noreferrer"
               className={`${styles.btn} ${styles.btnPrimary}`}>
               Iscriviti su SimGrid
             </a>
@@ -156,6 +171,11 @@ export default function UE144() {
             <span className={`${styles.btn} ${styles.btnDisabled}`}>
               Iscrizioni — prossimamente
             </span>
+          ))}
+          {isConcluded && (
+            <Link to={`/championships/${championshipId}`} className={`${styles.btn} ${styles.btnPrimary}`}>
+              🏆 Classifica finale
+            </Link>
           )}
           <a
             href="/ue144_regolamento.pdf"
@@ -187,7 +207,7 @@ export default function UE144() {
                   <li key={car} className={styles.carItem}>{car}</li>
                 ))}
               </ul>
-              {cls.note && <p className={styles.classNote}>{cls.note}</p>}
+              {cls.note && !(isConcluded && cls.openSeasonNote) && <p className={styles.classNote}>{cls.note}</p>}
             </div>
           ))}
         </div>
@@ -245,13 +265,15 @@ export default function UE144() {
       {/* ════ CALENDARIO ════ */}
       <section className={styles.section}>
         <div className={styles.sectionEyebrow}>Stagione {seasonLabel}</div>
-        <h2 className={styles.sectionTitle}>Calendario ufficiale</h2>
+        <h2 className={styles.sectionTitle}>{isConcluded ? 'Calendario della stagione' : 'Calendario ufficiale'}</h2>
+        {isOpen && (
         <p className={styles.calendarNote}>
           Apertura server: <strong>{SERVER_OPEN_TIME} (ora reale)</strong> per prove e
           qualifiche — gara alle <strong>{RACE_START_TIME}</strong>, fisso per tutti i round.
           Il campionato richiederà massima flessibilità sui setup per adattarsi
           all'evoluzione termica del Real Road.
         </p>
+        )}
         <div className={styles.calendarGrid}>
           {calendar.map(r => (
             <div key={r.round} className={styles.calendarCard}>
@@ -262,6 +284,7 @@ export default function UE144() {
               </div>
               <div className={styles.calendarMeta}>
                 <span className={styles.calendarDate}>📅 {formatRaceDate(r.date, { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                {r.cancelled && <span>❌ Round annullato</span>}
                 {r.details.game_time && (
                   <span className={styles.calendarTime}>🕐 {r.details.game_time} in-game (server {SERVER_OPEN_TIME}, gara {RACE_START_TIME})</span>
                 )}
@@ -303,21 +326,24 @@ export default function UE144() {
       </section>
 
       {/* ════ CLASSIFICA ════ */}
-      <StandingsSection championshipId={championshipId} seasonLabel={seasonLabel} />
+      <StandingsSection championshipId={championshipId} seasonLabel={seasonLabel} isConcluded={isConcluded} />
 
       {/* ════ PROTESTE ════ */}
-      <IncidentReportSection anchorId="proteste" championship={championshipId} />
+      {isOpen && <IncidentReportSection anchorId="proteste" championship={championshipId} />}
 
       {/* ════ CTA ════ */}
       <section className={styles.cta}>
-        <h2 className={styles.ctaTitle}>Pronto a correre?</h2>
+        <h2 className={styles.ctaTitle}>
+          {isConcluded ? `La stagione ${seasonLabel} è conclusa` : 'Pronto a correre?'}
+        </h2>
         <p className={styles.ctaText}>
-          Il campionato è aperto a tutti i piloti su Le Mans Ultimate.
-          Iscrizioni tramite SimGrid — scegli la tua classe e scendi in pista.
+          {isConcluded
+            ? 'UE144 potrebbe tornare con una nuova stagione: le eventuali novità saranno annunciate sul Discord VSD.'
+            : 'Il campionato è aperto a tutti i piloti su Le Mans Ultimate. Iscrizioni tramite SimGrid — scegli la tua classe e scendi in pista.'}
         </p>
         <div className={styles.ctaActions}>
-          {SIMGRID_URL ? (
-            <a href={SIMGRID_URL} target="_blank" rel="noopener noreferrer"
+          {isOpen && (simgridUrl ? (
+            <a href={simgridUrl} target="_blank" rel="noopener noreferrer"
               className={`${styles.btn} ${styles.btnPrimary}`}>
               Iscriviti ora
             </a>
@@ -325,7 +351,7 @@ export default function UE144() {
             <span className={`${styles.btn} ${styles.btnDisabled}`}>
               Link SimGrid — prossimamente
             </span>
-          )}
+          ))}
           <a href={SOCIAL_LINKS.DISCORD} target="_blank" rel="noopener noreferrer"
             className={styles.btn}>
             Discord VSD
@@ -353,7 +379,7 @@ const CLASS_META = {
   LMGT3:    { icon: '🟠', color: 'var(--vsd-orange)' },
 };
 
-function StandingsSection({ championshipId, seasonLabel }) {
+function StandingsSection({ championshipId, seasonLabel, isConcluded }) {
   const { data, isLoading } = useChampionshipStandings(championshipId);
   const { data: drivers } = useDrivers();
   const [selectedClass, setSelectedClass] = useState(null);
@@ -377,7 +403,7 @@ function StandingsSection({ championshipId, seasonLabel }) {
   return (
     <section className={styles.section}>
       <div className={styles.sectionEyebrow}>Stagione {seasonLabel}</div>
-      <h2 className={styles.sectionTitle}>Classifica</h2>
+      <h2 className={styles.sectionTitle}>{isConcluded ? 'Classifica finale' : 'Classifica'}</h2>
 
       {isLoading && (
         <div className={styles.standingsSkeleton}>
@@ -392,7 +418,7 @@ function StandingsSection({ championshipId, seasonLabel }) {
           <div className={styles.standingsEmptyIcon}>🏁</div>
           <div className={styles.standingsEmptyTitle}>Stagione in arrivo</div>
           <div className={styles.standingsEmptyText}>
-            La classifica sarà disponibile dopo il Round 1 — Sebring, 13 Set 2026.
+            La classifica sarà disponibile dopo il Round 1.
           </div>
         </div>
       )}

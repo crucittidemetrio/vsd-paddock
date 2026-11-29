@@ -78,8 +78,8 @@ export default function AciLmgt3Challenge() {
       <section className={styles.cta}>
         <h2 className={styles.ctaTitle}>Il resto della stagione VSD continua</h2>
         <p className={styles.ctaText}>
-          UE144, ACE, Clash of Classes e tutto il resto del calendario proseguono normalmente —
-          per domande su questo ritiro, passa dal nostro Discord.
+          Le altre attività VSD non sono interessate da questo ritiro —
+          per domande passa dal nostro Discord.
         </p>
         <div className={styles.ctaActions}>
           <a href={SOCIAL_LINKS.DISCORD} target="_blank" rel="noopener noreferrer" className={styles.btn}>

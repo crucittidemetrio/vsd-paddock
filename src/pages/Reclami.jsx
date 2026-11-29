@@ -39,8 +39,8 @@ export default function Reclami() {
         <div className={styles.eyebrow}>Direzione Gara</div>
         <h1 className={styles.title}>Reclami</h1>
         <p className={styles.sub}>
-          Segnala un incidente o consulta lo stato delle segnalazioni già inviate — campionati
-          VSD, UE144, ACI LMGT3 Challenge e Clash of Classes. Nessun login richiesto.
+          Segnala un incidente o consulta lo stato delle segnalazioni già inviate per le gare
+          e i campionati VSD. Nessun login richiesto.
         </p>
       </header>
 

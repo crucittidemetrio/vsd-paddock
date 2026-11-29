@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useShowcase } from '../hooks/useShowcase';
+import { useSeason } from '../hooks/useSeason';
 import { usePageMeta } from '../hooks/usePageMeta';
 import './JoinUs.css';
 import Logo from '../components/shared/Logo';
@@ -295,20 +296,7 @@ export default function JoinUs() {
         </div>
       </section>
 
-      {/* UE144 BANNER */}
-      <section className="joinus-ue144-banner">
-        <div className="joinus-ue144-inner">
-          <div className="joinus-ue144-text">
-            <div className="joinus-ue144-eyebrow">Non vuoi unirti al team?</div>
-            <div className="joinus-ue144-title">Corri comunque con noi — UE144</div>
-            <div className="joinus-ue144-sub">
-              Il nostro campionato endurance è aperto a tutti. 144 minuti su Le Mans Ultimate,
-              tre classi, pilota singolo. Nessun requisito di membership.
-            </div>
-          </div>
-          <Link to="/ue144" className="joinus-ue144-btn">Scopri UE144 →</Link>
-        </div>
-      </section>
+      <Ue144Banner />
 
       {/* FOOTER */}
       <footer className="joinus-footer">
@@ -343,5 +331,36 @@ function Step({ n, title, children }) {
         {children}
       </div>
     </div>
+  );
+}
+
+// The banner follows the latest UE144 season: an invitation while it is open,
+// a look back once it is over. Nothing is shown in any other case.
+function Ue144Banner() {
+  const { championship } = useSeason('ue144');
+  const isOpen = ['upcoming', 'active'].includes(championship?.status);
+  if (!isOpen && championship?.status !== 'completed') return null;
+
+  return (
+    <section className="joinus-ue144-banner">
+      <div className="joinus-ue144-inner">
+        <div className="joinus-ue144-text">
+          <div className="joinus-ue144-eyebrow">
+            {isOpen ? 'Non vuoi unirti al team?' : `UE144 · Stagione ${championship.season} conclusa`}
+          </div>
+          <div className="joinus-ue144-title">
+            {isOpen ? 'Corri comunque con noi — UE144' : 'Il nostro endurance aperto a tutti'}
+          </div>
+          <div className="joinus-ue144-sub">
+            {isOpen
+              ? 'Il nostro campionato endurance è aperto a tutti. 144 minuti su Le Mans Ultimate, tre classi, pilota singolo. Nessun requisito di membership.'
+              : '144 minuti su Le Mans Ultimate, tre classi, pilota singolo. UE144 potrebbe tornare con una nuova stagione: le eventuali novità saranno annunciate sul Discord VSD.'}
+          </div>
+        </div>
+        <Link to="/ue144" className="joinus-ue144-btn">
+          {isOpen ? 'Scopri UE144 →' : `Rivedi la stagione ${championship.season} →`}
+        </Link>
+      </div>
+    </section>
   );
 }
