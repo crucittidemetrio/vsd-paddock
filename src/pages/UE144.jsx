@@ -280,7 +280,9 @@ export default function UE144() {
               <div className={styles.calendarRound}>{r.round}</div>
               <div className={styles.calendarCircuit}>
                 {r.circuit}
-                {r.details.location && <span className={styles.calendarLocation}> · {r.details.location}</span>}
+                {r.details.location && !r.circuit.toLowerCase().includes(r.details.location.toLowerCase()) && (
+                  <span className={styles.calendarLocation}> · {r.details.location}</span>
+                )}
               </div>
               <div className={styles.calendarMeta}>
                 <span className={styles.calendarDate}>📅 {formatRaceDate(r.date, { day: '2-digit', month: 'short', year: 'numeric' })}</span>
@@ -379,6 +381,17 @@ const CLASS_META = {
   LMGT3:    { icon: '🟠', color: 'var(--vsd-orange)' },
 };
 
+// Imported class names look like "LMGT3 - LMGT3" or "LMP2 ELMS - LMP2".
+const classLabel = (name) => String(name).split(' - ').pop();
+
+// A final table opens on the largest class in which somebody scored, so that a
+// class without a title is never the first thing shown. Tab order is unchanged.
+function defaultClass(classes, isConcluded) {
+  if (!isConcluded) return classes[0];
+  const scored = classes.filter(c => c.standings.some(s => s.total_points > 0));
+  return [...scored].sort((a, b) => b.standings.length - a.standings.length)[0] || classes[0];
+}
+
 function StandingsSection({ championshipId, seasonLabel, isConcluded }) {
   const { data, isLoading } = useChampionshipStandings(championshipId);
   const { data: drivers } = useDrivers();
@@ -392,11 +405,9 @@ function StandingsSection({ championshipId, seasonLabel, isConcluded }) {
 
   const activeClass = useMemo(() => {
     if (!data?.classes?.length) return null;
-    if (selectedClass) {
-      return data.classes.find(c => c.class_name === selectedClass) || data.classes[0];
-    }
-    return data.classes[0];
-  }, [data, selectedClass]);
+    return data.classes.find(c => c.class_name === selectedClass)
+      || defaultClass(data.classes, isConcluded);
+  }, [data, selectedClass, isConcluded]);
 
   const hasStandings = data?.classes?.length > 0 && data.rounds?.length > 0;
 
@@ -404,6 +415,11 @@ function StandingsSection({ championshipId, seasonLabel, isConcluded }) {
     <section className={styles.section}>
       <div className={styles.sectionEyebrow}>Stagione {seasonLabel}</div>
       <h2 className={styles.sectionTitle}>{isConcluded ? 'Classifica finale' : 'Classifica'}</h2>
+
+      {/* Official closing statement: champions and any title not awarded. */}
+      {isConcluded && data?.championship?.notes && (
+        <p className={styles.calendarNote}>{data.championship.notes}</p>
+      )}
 
       {isLoading && (
         <div className={styles.standingsSkeleton}>
@@ -429,7 +445,7 @@ function StandingsSection({ championshipId, seasonLabel, isConcluded }) {
           {data.classes.length > 1 && (
             <div className={styles.standingsTabs}>
               {data.classes.map(c => {
-                const meta = CLASS_META[c.class_name] || {};
+                const meta = CLASS_META[classLabel(c.class_name)] || {};
                 const isActive = activeClass?.class_name === c.class_name;
                 return (
                   <button
@@ -438,7 +454,7 @@ function StandingsSection({ championshipId, seasonLabel, isConcluded }) {
                     className={`${styles.standingsTab} ${isActive ? styles.standingsTabActive : ''}`}
                     style={isActive && meta.color ? { borderBottomColor: meta.color, color: meta.color } : {}}
                   >
-                    {meta.icon} {c.class_name}
+                    {meta.icon} {classLabel(c.class_name)}
                     <span className={styles.standingsTabCount}>{c.standings.length}</span>
                   </button>
                 );

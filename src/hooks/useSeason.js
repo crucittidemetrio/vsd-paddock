@@ -50,10 +50,15 @@ export function useSeason(series, requestedId = '') {
   }, [champsQuery.data, champsQuery.isLoading, racesQuery.data, racesQuery.isLoading, series, requestedId]);
 }
 
-/** Nome circuito dalla gara: toglie il prefisso "Round N" se presente. */
+/**
+ * Circuit name from a race: drops a leading "Round N" or "<championship> R<N> —"
+ * prefix, since the calendar card already shows the round number.
+ */
 export function raceCircuitName(race) {
   const name = String(race?.race_name || '').trim();
-  return name.replace(/^round\s*\d+\s*[-—:·]?\s*/i, '') || name;
+  return name
+    .replace(/^round\s*\d+\s*[-—:·]?\s*/i, '')
+    .replace(/^.*?\bR\d+\s*[-—:·]\s*/, '') || name;
 }
 
 /** details è jsonb: gestisce anche una stringa JSON o null. */
