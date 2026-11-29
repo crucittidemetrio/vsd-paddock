@@ -483,9 +483,22 @@ Deno.serve(async (req: Request) => {
         if (agg._racePoints.length < 2) return;
         if (agg._racePoints.length < heldRounds) return;
         const worst = agg._racePoints.reduce((min: any, r: any) => (r.points < min.points ? r : min), agg._racePoints[0]);
-        agg.total_points -= worst.points;
+        // Art. 7.3 adjustments cancel points of a single race. If that race is
+        // also the dropped one, remove only what is left of it, otherwise the
+        // same points are subtracted twice (here and in applyAdjustments).
+        // Disciplinary penalties and bonuses are not affected by the drop.
+        const keys = [
+          agg.driver_id ? (codeByUuid[agg.driver_id] || agg.driver_id) : agg.driver_name_external,
+          driverMap[agg.driver_id]?.display_name,
+        ].filter(Boolean);
+        const cancelled = adjustments
+          .filter((a: any) => a.race_id === worst.race_id && a.car_class === agg.car_class
+            && keys.includes(a.driver_key) && String(a.reason || '').startsWith('Art. 7.3'))
+          .reduce((sum: number, a: any) => sum + (Number(a.delta) || 0), 0);
+        const removed = Math.max(0, worst.points + cancelled);
+        agg.total_points -= removed;
         agg.dropped_race_id = worst.race_id;
-        agg.dropped_points = worst.points;
+        agg.dropped_points = removed;
       });
     }
     Object.values(aggregates).forEach((agg: any) => { delete agg._racePoints; });

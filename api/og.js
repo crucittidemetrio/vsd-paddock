@@ -33,12 +33,12 @@ const DEFAULTS = {
   title: 'VSD Paddock — Virtual Sim Driver | Italian Sim Racing Team',
   ogTwitterTitle: 'Virtual Sim Driver — Italian Sim Racing Team',
   metaDescription:
-    'Virtual Sim Driver — team italiano di sim racing endurance. 28 piloti su Le Mans Ultimate, iRacing e Assetto Corsa Evo. Risultati, classifiche, calendario gare.',
+    'Virtual Sim Driver — team italiano di sim racing endurance. Piloti su Le Mans Ultimate, iRacing e Assetto Corsa Evo. Risultati, classifiche, calendario gare.',
   ogDescription:
-    'Team italiano di sim racing endurance. 28 piloti, multi-sim (LMU, iRacing, ACE). Risultati, classifiche, calendario gare.',
+    'Team italiano di sim racing endurance. Multi-sim (LMU, iRacing, ACE). Risultati, classifiche, calendario gare.',
   twitterDescription:
-    'Team italiano di sim racing endurance. 28 piloti, multi-sim (LMU, iRacing, ACE).',
-  ogTwitterImage: `${SITE}/og-image.png`,
+    'Team italiano di sim racing endurance. Multi-sim (LMU, iRacing, ACE).',
+  ogTwitterImage: `${SITE}/og-image.jpg`,
   ogImageWidth: '1200',
   ogImageHeight: '630',
   ogUrl: `${SITE}/`,
@@ -67,7 +67,7 @@ const OG_MAP = {
     title: 'Unisciti a VSD — Virtual Sim Driver',
     description:
       'Cerchiamo piloti motivati per la stagione 2026. Endurance, sprint, multi-sim: scegli la tua categoria.',
-    image: `${SITE}/og-image.png`,
+    image: `${SITE}/og-image.jpg`,
     imageWidth: '1200',
     imageHeight: '630',
     url: `${SITE}/joinus`,
@@ -76,7 +76,7 @@ const OG_MAP = {
     title: 'Campionati — VSD Paddock',
     description:
       'Tutti i campionati di Virtual Sim-Driver: classifiche, round e risultati in tempo reale.',
-    image: `${SITE}/og-image.png`,
+    image: `${SITE}/og-image.jpg`,
     imageWidth: '1200',
     imageHeight: '630',
     url: `${SITE}/championships`,
@@ -85,7 +85,7 @@ const OG_MAP = {
     title: 'Roster piloti — VSD Paddock',
     description:
       'Tutti i piloti di Virtual Sim-Driver: profili, numero di gara, simulatori attivi.',
-    image: `${SITE}/og-image.png`,
+    image: `${SITE}/og-image.jpg`,
     imageWidth: '1200',
     imageHeight: '630',
     url: `${SITE}/roster`,
@@ -94,7 +94,7 @@ const OG_MAP = {
     title: 'Allenamento — VSD Paddock',
     description:
       'Riepilogo allenamento per pilota su Le Mans Ultimate, iRacing e Assetto Corsa Evo — giri, gap dal record squadra, readiness pre-gara.',
-    image: `${SITE}/og-image.png`,
+    image: `${SITE}/og-image.jpg`,
     imageWidth: '1200',
     imageHeight: '630',
     url: `${SITE}/training`,
@@ -103,7 +103,7 @@ const OG_MAP = {
     title: 'Muro dei Record — VSD Paddock',
     description:
       'Il giro più veloce mai registrato dal team, pista per pista, su tutti i simulatori.',
-    image: `${SITE}/og-image.png`,
+    image: `${SITE}/og-image.jpg`,
     imageWidth: '1200',
     imageHeight: '630',
     url: `${SITE}/records`,
@@ -112,7 +112,7 @@ const OG_MAP = {
     title: 'Season Recap — VSD Paddock',
     description:
       'Il riepilogo di stagione di ogni pilota VSD: risultati, punti e momenti salienti.',
-    image: `${SITE}/og-image.png`,
+    image: `${SITE}/og-image.jpg`,
     imageWidth: '1200',
     imageHeight: '630',
     url: `${SITE}/recap`,
@@ -150,7 +150,7 @@ async function resolveDynamicOg_(route, id) {
       description:
         `Risultati, classifica e best lap${race.round ? ` — Round ${race.round}` : ''} di ` +
         `${race.championship_name || 'questa gara'} su VSD Paddock.`,
-      image: race.poster_url || `${SITE}/og-image.png`,
+      image: race.poster_url || `${SITE}/og-image.jpg`,
       imageWidth: '1200',
       imageHeight: '630',
       url: `${SITE}/race/${id}`,
@@ -167,7 +167,7 @@ async function resolveDynamicOg_(route, id) {
       description:
         `Campionato${champ.sim ? ' ' + champ.sim : ''}${champ.season ? ' stagione ' + champ.season : ''} ` +
         `su VSD Paddock. Classifiche, round e risultati in tempo reale.`,
-      image: champ.banner_url || `${SITE}/og-image.png`,
+      image: champ.banner_url || `${SITE}/og-image.jpg`,
       imageWidth: '1200',
       imageHeight: '630',
       url: `${SITE}/championships/${id}`,
