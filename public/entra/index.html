@@ -226,7 +226,7 @@
     margin-top:8px;
   }
 
-  /* Sector 2 — live standings */
+  /* Sector 2 — selected results */
   .standings{
     display:flex;
     flex-direction:column;
@@ -259,6 +259,11 @@
     font-size:1.1rem;
     text-align:right;
     white-space:nowrap;
+  }
+  /* Narrow screens: stack each result next to its dot. */
+  @media (max-width:640px){
+    .standing-row{grid-template-columns:auto 1fr; row-gap:8px; column-gap:14px;}
+    .standing-row > .champ, .standing-row > .pos{grid-column:2; text-align:left;}
   }
 
   /* Sector 3 — CTA */
@@ -542,37 +547,37 @@
 </div>
 
 <section class="sector" id="sector-2">
-  <div class="sector-tag">SETTORE 2 — DOVE SIAMO IN PISTA</div>
-  <h2>Non promesse. Posizioni in classifica.</h2>
-  <p class="lede">Ogni weekend qualcuno del box porta a casa un risultato. Questo è lo stato attuale, aggiornato dai nostri stessi dati di gara.</p>
+  <div class="sector-tag">SETTORE 2 — COSA ABBIAMO FATTO IN PISTA</div>
+  <h2>Non promesse. Risultati in pista.</h2>
+  <p class="lede">Alcuni risultati dei nostri piloti nel 2026: classifiche chiuse, titoli assegnati, gare disputate.</p>
   <div class="standings">
     <div class="standing-row">
       <span class="dot"></span>
       <div>
-        <div class="champ">THE BIG 6 CHAMPIONSHIP · TOGA MOTORSPORT · LMGT3</div>
-        <div class="entry">#69 Aston Martin Vantage AMR LMGT3</div>
+        <div class="champ">ICONIC SERIES GTE · 2026 · LMGTE AM</div>
+        <div class="entry">Alessandro P. · Demetrio C.</div>
+      </div>
+      <div class="champ">Classifica finale · 6 round</div>
+      <div class="pos">1° e 2°</div>
+    </div>
+    <div class="standing-row">
+      <span class="dot"></span>
+      <div>
+        <div class="champ">VSD ULTIMATE ENDURANCE 144' · 2026 · LMP2</div>
+        <div class="entry">Simone R.</div>
+      </div>
+      <div class="champ">Titolo di classe</div>
+      <div class="pos">CAMPIONE</div>
+    </div>
+    <div class="standing-row">
+      <span class="dot"></span>
+      <div>
+        <div class="champ">THE BIG 6 CHAMPIONSHIP · TOGA MOTORSPORT · 2026 · LMGT3</div>
+        <div class="entry">Demetrio C. · #69 Aston Martin Vantage</div>
         <div class="champ">Gare rimanenti annullate</div>
       </div>
       <div class="champ">Silverstone · pole e vittoria</div>
-      <div class="pos">1° LMGT3</div>
-    </div>
-    <div class="standing-row">
-      <span class="dot"></span>
-      <div>
-        <div class="champ">CAMPIONATO ESTERNO · PRO/AM LMGT3</div>
-        <div class="entry">#69 BMW M4 GT3</div>
-      </div>
-      <div class="champ">5 gare disputate</div>
-      <div class="pos">4° · 60 PT</div>
-    </div>
-    <div class="standing-row">
-      <span class="dot"></span>
-      <div>
-        <div class="champ">CAMPIONATO ERA</div>
-        <div class="entry">Pre-qualifiche in corso</div>
-      </div>
-      <div class="champ">Media su 8 giri</div>
-      <div class="pos">QUALIFYING</div>
+      <div class="pos">1° IN GARA</div>
     </div>
   </div>
 </section>
