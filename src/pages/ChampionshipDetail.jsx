@@ -15,7 +15,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import AdjMark from '../components/shared/AdjMark';
 import DsqMark from '../components/shared/DsqMark';
 import { findDsq } from '../utils/dsq';
-import { defaultClass } from '../utils/defaultClass';
+import { classLabel, defaultClass } from '../utils/standingsClasses';
 import styles from './ChampionshipDetail.module.css';
 
 // Stato gara nella griglia Round (prima mostrava i valori grezzi del DB:
@@ -170,20 +170,20 @@ export default function ChampionshipDetail() {
         <EmptyState
           icon="∅"
           title="Nessun round di campionato"
-          text={(
+          text={isStaff ? (
             <>
-              Per popolare la classifica, tagga almeno una gara nel sheet con{' '}
-              <code>event_type=championship</code> e <code>championship_id={championshipId}</code>,{' '}
-              poi importa i risultati via <Link to="/admin/import-results">Importa risultati</Link>.
+              Per popolare la classifica, apri <Link to="/admin/races">Gestione Gare</Link>, inserisci{' '}
+              <code>{championshipId}</code> nel campo «Championship ID» di almeno una gara,{' '}
+              poi carica i risultati da <Link to="/admin/import-results">Importa risultati</Link>.
             </>
-          )}
+          ) : 'Il calendario e la classifica compariranno quando saranno disponibili le gare.'}
         />
       ) : (
         <>
           {/* CHAMPION CARD (se completed) */}
           {championship.status === 'completed' && champion && (
             <div className={styles.championCard}>
-              <div className={styles.championLabel}>🏆 Campione {activeClass.class_name}</div>
+              <div className={styles.championLabel}>🏆 Campione {classLabel(activeClass.class_name)}</div>
               <DriverDisplay
                 driver={champion}
                 driverInfo={driverMap[champion.driver_id]}
@@ -205,7 +205,7 @@ export default function ChampionshipDetail() {
                   onClick={() => setSelectedClass(c.class_name)}
                   className={`${styles.classTab} ${activeClass?.class_name === c.class_name ? styles.classTabActive : ''}`}
                 >
-                  {c.class_name}
+                  {classLabel(c.class_name)}
                   <span className={styles.classTabCount}>{c.standings.length}</span>
                 </button>
               ))}
@@ -216,7 +216,7 @@ export default function ChampionshipDetail() {
           {activeClass && (
             <section className={styles.standingsSection}>
               {classes.length === 1 && (
-                <h2 className={styles.classHeading}>{activeClass.class_name}</h2>
+                <h2 className={styles.classHeading}>{classLabel(activeClass.class_name)}</h2>
               )}
               <div className={styles.tableWrap}>
                 <table className={styles.standingsTable}>
@@ -303,8 +303,9 @@ export default function ChampionshipDetail() {
           {/* AGGIUSTAMENTI PUNTI — solo staff */}
           {isStaff && (
             <AdjustmentsPanel
+              key={championshipId}
               championshipId={championshipId}
-              adjustments={data.adjustments || []}
+              adjustments={data.adjustments || NO_ADJUSTMENTS}
               classes={classes}
               rounds={rounds}
               onSaved={refetch}
@@ -413,6 +414,8 @@ function RoundsList({ rounds }) {
 // ─── ADJUSTMENTS PANEL (staff only) ───────────────────────────────────────────
 
 const EMPTY_FORM = { driver_key: '', car_class: '', race_id: '', delta: '', reason: '' };
+// Stable reference: a fresh [] on every render would restart the sync below forever.
+const NO_ADJUSTMENTS = [];
 
 /**
  * ScartoPanel (#448) — toggle staff/admin per lo scarto stile SimGrid:
@@ -468,8 +471,12 @@ function AdjustmentsPanel({ championshipId, adjustments, classes, rounds, onSave
   const [saving, setSaving] = useState(false);
   const [msg, setMsg]       = useState('');
 
-  // Sincronizza se arriva nuova prop (dopo refetch)
-  useState(() => { setList(adjustments); }, [adjustments]);
+  // Resync during render when a refetch delivers a new list.
+  const [source, setSource] = useState(adjustments);
+  if (source !== adjustments) {
+    setSource(adjustments);
+    setList(adjustments);
+  }
 
   // Driver unici dalle standings
   const driverOptions = useMemo(() => {
@@ -478,7 +485,7 @@ function AdjustmentsPanel({ championshipId, adjustments, classes, rounds, onSave
     classes.forEach(cls => {
       cls.standings.forEach(s => {
         const key = s.driver_id || s.driver_name_external || s.display_name;
-        const label = `${s.display_name} (${cls.class_name})`;
+        const label = `${s.display_name} (${classLabel(cls.class_name)})`;
         if (!seen.has(key + cls.class_name)) {
           seen.add(key + cls.class_name);
           opts.push({ key, label, car_class: cls.class_name });
@@ -560,7 +567,7 @@ function AdjustmentsPanel({ championshipId, adjustments, classes, rounds, onSave
                 {a.delta >= 0 ? '+' : ''}{a.delta}
               </span>
               <span className={styles.adjDriver}>{driverNameByKey[a.driver_key] || a.driver_key}</span>
-              <span className={styles.adjClass}>{a.car_class}</span>
+              <span className={styles.adjClass}>{classLabel(a.car_class)}</span>
               {a.race_id && <span className={styles.adjRound}>{a.race_id}</span>}
               {a.reason && <span className={styles.adjReason}>{a.reason}</span>}
               <button className={styles.adjRemove} onClick={() => handleRemove(a.id)} title="Rimuovi">×</button>

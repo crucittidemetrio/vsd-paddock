@@ -6,6 +6,7 @@ import {
 import { useChampionshipProgression } from '../../hooks/useChampionshipStandings';
 import { computeRoundPositions, seriesKey } from '../../utils/standingsPositions';
 import './PointsProgressionChart.css';
+import { classLabel } from '../../utils/standingsClasses';
 
 // Stessa palette di LapsDrilldown: 8 colori distinti, riconoscibili anche
 // ravvicinati su una linea sottile.
@@ -82,7 +83,7 @@ export default function PointsProgressionChart({ championshipId, className, curr
     <section className="ppc-section">
       <div className="ppc-section-head">
         <h3 className="ppc-section-title">{mode === 'points' ? 'Andamento Punti' : 'Andamento Posizioni'}</h3>
-        <span className="ppc-section-meta">{data.class_name}</span>
+        <span className="ppc-section-meta">{classLabel(data.class_name)}</span>
         <div className="ppc-toggle" role="tablist">
           <button type="button" className={mode === 'points' ? 'is-active' : ''} onClick={() => setMode('points')}>Punti</button>
           <button

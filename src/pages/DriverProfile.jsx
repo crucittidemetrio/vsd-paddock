@@ -1,3 +1,4 @@
+import { classLabel } from '../utils/standingsClasses';
 import { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -704,7 +705,7 @@ function ChampionshipsSection({ participations }) {
                 </td>
                 <td>{p.season}</td>
                 <td>
-                  <span className="chmp-class-badge">{p.class_name}</span>
+                  <span className="chmp-class-badge">{classLabel(p.class_name)}</span>
                 </td>
                 <td className="num">
                   {p.position != null ? (

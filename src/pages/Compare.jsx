@@ -1,3 +1,4 @@
+import { classLabel } from '../utils/standingsClasses';
 import { useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useDrivers } from '../hooks/useRoster';
@@ -358,7 +359,7 @@ export default function Compare() {
                             <div className="cmp-lap-sim">Stagione {c.season}</div>
                           </td>
                           <td className="cmp-lap-car">
-                            {sameClass ? c.classA : `${c.classA} / ${c.classB}`}
+                            {sameClass ? classLabel(c.classA) : `${classLabel(c.classA)} / ${classLabel(c.classB)}`}
                           </td>
                           <td className={`cmp-lap-time ${aBetter ? 'is-faster' : ''}`}>
                             {c.posA != null ? `P${c.posA}` : '—'}

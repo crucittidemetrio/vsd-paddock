@@ -10,7 +10,7 @@ import { useConsentedDriverPhoto } from '../hooks/useConsent';
 import IncidentReportSection from '../components/shared/IncidentReportSection';
 import AdjMark from '../components/shared/AdjMark';
 import DsqMark from '../components/shared/DsqMark';
-import { defaultClass } from '../utils/defaultClass';
+import { classLabel, defaultClass } from '../utils/standingsClasses';
 import styles from './UE144.module.css';
 
 // SimGrid registration page of each season, keyed by championship id. A new
@@ -381,9 +381,6 @@ const CLASS_META = {
   LMP2:     { icon: '🔵', color: 'var(--vsd-blue)' },
   LMGT3:    { icon: '🟠', color: 'var(--vsd-orange)' },
 };
-
-// Imported class names look like "LMGT3 - LMGT3" or "LMP2 ELMS - LMP2".
-const classLabel = (name) => String(name).split(' - ').pop();
 
 function StandingsSection({ championshipId, seasonLabel, isConcluded }) {
   const { data, isLoading } = useChampionshipStandings(championshipId);
