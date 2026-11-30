@@ -1,3 +1,4 @@
+import { publicName } from '../../utils/driverName';
 import { useState, useMemo } from 'react';
 import { useRaceResults } from '../../hooks/useRaceResults';
 import { useConsentSocialFlags } from '../../hooks/useConsent';
@@ -28,7 +29,7 @@ function readCurrentDriverId() {
 
 function getDriverName(result, driverMap) {
   if (result.is_vsd_driver && driverMap && driverMap[result.driver_id]) {
-    return driverMap[result.driver_id].display_name || result.driver_name_external || '—';
+    return publicName(driverMap[result.driver_id]) || result.driver_name_external || '—';
   }
   return result.driver_name_external || '—';
 }

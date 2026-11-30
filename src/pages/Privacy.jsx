@@ -2,7 +2,7 @@ import './Page.css';
 import './Privacy.css';
 
 const CONTACT = 'https://discord.gg/gs5rR3DQay';
-const LAST_UPDATE = '21 Luglio 2026';
+const LAST_UPDATE = '30 Novembre 2026';
 
 export default function Privacy() {
   return (
@@ -18,7 +18,7 @@ export default function Privacy() {
       <section className="privacy-section">
         <h2>Cosa raccogliamo</h2>
         <ul>
-          <li>Nome/nickname pilota e display name utilizzato in gara</li>
+          <li>Nome e cognome, nickname e nome pilota usato in gara</li>
           <li>Discord ID e username, per l'accesso e l'associazione ai risultati</li>
           <li>Tempi sul giro, risultati gara, statistiche di performance</li>
           <li>Dati di telemetria sincronizzati da Garage61, quando collegato</li>
@@ -40,7 +40,11 @@ export default function Privacy() {
         <ul>
           <li>
             <strong>Pubblico</strong> (senza login): roster, calendario, risultati
-            gara, classifiche best laps.
+            gara, classifiche best laps. I piloti VSD compaiono in forma abbreviata; in
+            classifiche, risultati di gara, best lap, roster e profilo pilota compaiono nome e
+            cognome solo se il pilota attiva l&apos;opzione nel{' '}
+            <a href="/consenso">modulo di consenso</a>. I nomi dei piloti esterni compaiono come
+            riportati nei risultati di gara importati.
           </li>
           <li>
             <strong>Piloti autenticati</strong>: report di gara dettagliati, training,
@@ -56,10 +60,11 @@ export default function Privacy() {
       <section className="privacy-section">
         <h2>Dove sono conservati</h2>
         <p>
-          I dati sono conservati su infrastruttura Google (Google Sheets) con
-          accesso limitato al team, e sull'applicazione VSD-Paddock ospitata su
-          Vercel. L'accesso è protetto da autenticazione Discord OAuth e da un
-          sistema di ruoli (pilota / staff / admin).
+          Il database dell&apos;app è ospitato su Supabase. Il sito è ospitato su Vercel, che
+          conserva anche i file multimediali caricati. L&apos;accesso con Discord passa ancora da
+          un servizio Google Apps Script, che cerca il pilota in un elenco su Google Sheets; nello
+          stesso archivio possono restare dati del sistema precedente. Le funzioni riservate sono
+          protette dall&apos;accesso con Discord e da un sistema di ruoli (pilota / staff / admin).
         </p>
       </section>
 

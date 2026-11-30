@@ -33,6 +33,34 @@ const PUBLIC_COLUMNS = [
   'instagram', 'facebook', 'roster_track', 'removed_at',
 ];
 
+const CONSENT_VERSION = 'v1-2026-08-08'; // aligned with src/pages/ConsentForm.jsx
+
+// Full names of the drivers who opted in, keyed by drivers.id. real_name is never
+// sent for anyone else. Any query error yields no names (fails closed).
+async function publicFullNames(client: any, teamId: string): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const { data: rows, error } = await client
+    .from('consents')
+    .select('driver_id')
+    .eq('team_id', teamId)
+    .eq('consent_version', CONSENT_VERSION)
+    .eq('full_name_consent', true)
+    .eq('site_consent', true)
+    .eq('is_minor', false);
+  if (error || !rows?.length) return names;
+  const { data: drivers, error: drvErr } = await client
+    .from('drivers')
+    .select('id, real_name')
+    .eq('team_id', teamId)
+    .in('id', rows.map((r: any) => r.driver_id));
+  if (drvErr) return names;
+  (drivers ?? []).forEach((d: any) => {
+    const name = String(d.real_name || '').trim();
+    if (name) names.set(d.id, name);
+  });
+  return names;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -98,7 +126,11 @@ Deno.serve(async (req: Request) => {
     if (error) return json({ ok: false, error: error.message }, 400);
     if (!row) return json({ ok: false, error: 'Pilota non trovato: ' + driverCode }, 404);
 
-    return json({ ok: true, data: { driver: { ...row, is_ex_driver: !!row.removed_at } } });
+    const fullNames = await publicFullNames(serviceClient, teamId as string);
+    return json({
+      ok: true,
+      data: { driver: { ...row, is_ex_driver: !!row.removed_at, public_name: fullNames.get((row as any).id) ?? null } },
+    });
   } catch (e) {
     return json({ ok: false, error: String(e) }, 500);
   }

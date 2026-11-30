@@ -1,3 +1,4 @@
+import { publicName } from '../utils/driverName';
 import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/client';
@@ -147,7 +148,7 @@ function getDriverName(driverId, drivers) {
   if (!Array.isArray(drivers)) return driverId;
   const d = drivers.find(x => x.driver_id === driverId);
   if (!d) return driverId;
-  return d.display_name || d.full_name || driverId;
+  return publicName(d) || d.full_name || driverId;
 }
 
 function ReportCard({ report, drivers }) {

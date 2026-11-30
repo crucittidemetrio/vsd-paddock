@@ -48,6 +48,7 @@ function toRecord(consent: any) {
     is_minor: consent.is_minor,
     site_consent: consent.site_consent,
     social_consent: consent.social_consent,
+    full_name_consent: consent.full_name_consent,
     parent_name: consent.parent_name,
     parent_email: consent.parent_email,
     parent_declared: consent.parent_declared,
@@ -97,9 +98,18 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (error) return json({ ok: false, error: error.message }, 400);
 
+    // The caller's own registered name, shown as a preview before opting in.
+    const { data: own } = await serviceClient
+      .from('drivers').select('real_name').eq('id', me.id).maybeSingle();
+
     return json({
       ok: true,
-      data: { has_current: !!consent, record: toRecord(consent), consent_version: CONSENT_VERSION },
+      data: {
+        has_current: !!consent,
+        record: toRecord(consent),
+        consent_version: CONSENT_VERSION,
+        full_name: String(own?.real_name || '').trim(),
+      },
     });
   } catch (e) {
     return json({ ok: false, error: String(e) }, 500);

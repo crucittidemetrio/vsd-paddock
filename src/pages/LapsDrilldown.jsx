@@ -1,3 +1,4 @@
+import { publicName } from '../utils/driverName';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -106,7 +107,7 @@ export default function LapsDrilldown() {
       if (!rawDate) return;
       const dateKey = String(rawDate).slice(0, 10); // YYYY-MM-DD
       const driver = driverMap[l.driver_id];
-      const name = driver?.display_name || l.driver_id;
+      const name = publicName(driver) || l.driver_id;
 
       if (!byDateDriver[dateKey]) byDateDriver[dateKey] = {};
       const current = byDateDriver[dateKey][name];
@@ -271,8 +272,8 @@ export default function LapsDrilldown() {
                 <td>
                   {driver ? (
                     <Link to={`/roster/${driver.driver_id}`} className="driver-link">
-                      <Avatar name={driver.display_name} driverId={driver.driver_id} size={28} photoUrl={resolvePhotoUrl(driver.driver_id, socialFlags)} />
-                      <span className="driver-link-name">{driver.display_name}</span>
+                      <Avatar name={publicName(driver)} driverId={driver.driver_id} size={28} photoUrl={resolvePhotoUrl(driver.driver_id, socialFlags)} />
+                      <span className="driver-link-name">{publicName(driver)}</span>
                       {isMe && <span className="me-badge">TU</span>}
                       {driver.is_ex_vsd && <span className="lap-badge-unclassified">EX</span>}
                     </Link>

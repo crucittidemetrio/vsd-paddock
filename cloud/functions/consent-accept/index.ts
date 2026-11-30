@@ -94,12 +94,26 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    // Full name: opt-in only, never for minors, and only on top of the site consent.
+    const [{ data: own }, { data: previous }] = await Promise.all([
+      serviceClient.from('drivers').select('real_name').eq('id', me.id).maybeSingle(),
+      serviceClient.from('consents').select('full_name_consent, full_name_consent_at')
+        .eq('team_id', me.team_id).eq('driver_id', me.id).eq('consent_version', CONSENT_VERSION)
+        .maybeSingle(),
+    ]);
+    const fullNameConsent = payload?.full_name_consent === true && !!payload?.site_consent
+      && !isMinor && !!String(own?.real_name || '').trim();
+    const fullNameConsentAt = !fullNameConsent ? null
+      : (previous?.full_name_consent && previous.full_name_consent_at) || new Date().toISOString();
+
     const record = {
       team_id: me.team_id,
       driver_id: me.id,
       consent_version: CONSENT_VERSION,
       site_consent: !!payload?.site_consent,
       social_consent: !!payload?.social_consent,
+      full_name_consent: fullNameConsent,
+      full_name_consent_at: fullNameConsentAt,
       birth_date: birthDate,
       is_minor: isMinor,
       parent_name: isMinor ? String(payload?.parent_name || '').trim() : null,

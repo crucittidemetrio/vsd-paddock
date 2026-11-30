@@ -1,3 +1,4 @@
+import { publicName } from '../utils/driverName';
 import { classLabel } from '../utils/standingsClasses';
 import { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -57,8 +58,8 @@ export default function DriverProfile() {
   const { data: allRaces } = useRaces();
 
   usePageMeta(driver ? {
-    title: `${driver.display_name} — VSD Paddock`,
-    description: `Statistiche, campionati e best lap di ${driver.display_name}, pilota Virtual Sim-Driver.`,
+    title: `${publicName(driver)} — VSD Paddock`,
+    description: `Statistiche, campionati e best lap di ${publicName(driver)}, pilota Virtual Sim-Driver.`,
   } : {});
 
   const racesById = useMemo(() => {
@@ -287,7 +288,7 @@ export default function DriverProfile() {
         <TrackPhotoBackdrop />
         <div className="hero-content">
           <Avatar
-            name={driver.display_name}
+            name={publicName(driver)}
             driverId={driver.driver_id}
             size={120}
             ring
@@ -326,8 +327,8 @@ export default function DriverProfile() {
                 </>
               )}
             </div>
-            <h1 className="hero-name">{driver.display_name}</h1>
-            {driver.real_name && driver.real_name !== driver.display_name && (
+            <h1 className="hero-name">{publicName(driver)}</h1>
+            {driver.real_name && driver.real_name !== publicName(driver) && (
               <div className="hero-realname">{driver.real_name}</div>
             )}
             {driver.bio && <p className="hero-bio">{driver.bio}</p>}
@@ -384,7 +385,7 @@ export default function DriverProfile() {
           {!isExVsd && (
             <DriverCard
               className="hero-driver-card"
-              name={driver.display_name}
+              name={publicName(driver)}
               photoUrl={photoUrl}
               number={driver.race_number}
               elo={eloEntry?.elo}

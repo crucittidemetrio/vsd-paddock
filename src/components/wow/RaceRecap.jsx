@@ -1,3 +1,4 @@
+import { publicName } from '../../utils/driverName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useRaceResults } from '../../hooks/useRaceResults';
@@ -12,7 +13,7 @@ import './RaceRecap.css';
 // giro-per-giro (non disponibile), quindi niente sorpassi in gara.
 
 function nameOf(r, drivers) {
-  if (r.is_vsd_driver && drivers?.[r.driver_id]) return drivers[r.driver_id].display_name || r.driver_name_external;
+  if (r.is_vsd_driver && drivers?.[r.driver_id]) return publicName(drivers[r.driver_id]) || r.driver_name_external;
   return r.driver_name_external || '—';
 }
 

@@ -1,3 +1,4 @@
+import { publicName } from '../../utils/driverName';
 import DriverCard from './DriverCard';
 import SimBadge from '../shared/SimBadge';
 import StatusDot from '../shared/StatusDot';
@@ -24,7 +25,7 @@ export default function RosterCard({ driver, online, stats }) {
     <DriverCard
       size="grid"
       to={`/roster/${driver.driver_id}`}
-      name={driver.display_name}
+      name={publicName(driver)}
       photoUrl={photoUrl}
       number={number}
       elo={isEx ? undefined : stats?.elo}

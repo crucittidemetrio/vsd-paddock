@@ -1,3 +1,4 @@
+import { publicName } from '../utils/driverName';
 import { useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useChampionshipStandings, useChampionshipProgression } from '../hooks/useChampionshipStandings';
@@ -336,13 +337,13 @@ function DriverDisplay({ driver, driverInfo, size = 28, emphasis = false }) {
     return (
       <Link to={`/roster/${driverInfo.driver_id}`} className={styles.driverLink}>
         <Avatar
-          name={driverInfo.display_name}
+          name={publicName(driverInfo)}
           driverId={driverInfo.driver_id}
           size={size}
           photoUrl={photoUrl}
         />
         <span className={emphasis ? styles.driverNameEmphasis : styles.driverName}>
-          {driverInfo.display_name}
+          {publicName(driverInfo)}
         </span>
         <span className={styles.vsdBadge}>VSD</span>
       </Link>

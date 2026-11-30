@@ -35,6 +35,7 @@ export default function ConsentForm({ embedded = false }) {
   const [birthDate, setBirthDate] = useState('');
   const [siteConsent, setSiteConsent] = useState(false);
   const [socialConsent, setSocialConsent] = useState(false);
+  const [fullNameConsent, setFullNameConsent] = useState(false);
   const [parentName, setParentName] = useState('');
   const [parentEmail, setParentEmail] = useState('');
   const [parentDeclared, setParentDeclared] = useState(false);
@@ -55,12 +56,21 @@ export default function ConsentForm({ embedded = false }) {
     setBirthDate(existing.birth_date || '');
     setSiteConsent(!!existing.site_consent);
     setSocialConsent(!!existing.social_consent);
+    setFullNameConsent(!!existing.full_name_consent);
     setParentName(existing.parent_name || '');
     setParentEmail(existing.parent_email || '');
     setParentDeclared(!!existing.parent_declared);
   }
 
   const isMinor = useMemo(() => computeIsMinor(birthDate, now), [birthDate, now]);
+
+  // Same conditions the server enforces: registered name, adult, site consent.
+  const fullName = statusQuery.data?.full_name || '';
+  let fullNameBlocker = '';
+  if (isMinor === true) fullNameBlocker = 'Per i minorenni resta la forma abbreviata.';
+  else if (isMinor === null) fullNameBlocker = 'Per attivare l\'opzione inserisci prima la data di nascita, più sotto.';
+  else if (!siteConsent) fullNameBlocker = 'Per attivare l\'opzione serve il consenso al sito pubblico (sezione 1).';
+  const canShowFullName = !!fullName && !fullNameBlocker;
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -77,6 +87,7 @@ export default function ConsentForm({ embedded = false }) {
         birth_date: birthDate,
         site_consent: siteConsent,
         social_consent: socialConsent,
+        full_name_consent: canShowFullName && fullNameConsent,
         parent_name: isMinor ? parentName.trim() : '',
         parent_email: isMinor ? parentEmail.trim() : '',
         parent_declared: isMinor ? parentDeclared : false,
@@ -129,7 +140,42 @@ export default function ConsentForm({ embedded = false }) {
       </section>
 
       <section className="privacy-section">
-        <h2>2 · Social media</h2>
+        <h2>2 · Nome e cognome (facoltativo)</h2>
+        <p>
+          Sul sito pubblico compari in forma abbreviata (es. «Mario R.»). Se attivi questa
+          opzione, mostriamo nome e cognome in classifiche, risultati di gara, best lap, roster e
+          profilo pilota, visibili a chiunque anche senza login.
+        </p>
+        {fullName ? (
+          <p>
+            Comparirai così: <strong>«{fullName}»</strong>. Se è sbagliato, avvisa lo staff prima
+            di attivare l&apos;opzione.
+          </p>
+        ) : (
+          !statusQuery.isLoading && (
+            <p>Non risulta un nome registrato: chiedi allo staff di inserirlo.</p>
+          )
+        )}
+        <p>
+          Puoi disattivarla quando vuoi da questa pagina: in queste sezioni tornerà la forma
+          abbreviata. La disattivazione non modifica screenshot, post o copie già diffuse, né i
+          testi scritti a mano, come comunicati e note dei campionati. Per i testi del team scrivi
+          allo staff.
+        </p>
+        <label className="consent-checkbox-row">
+          <input
+            type="checkbox"
+            checked={canShowFullName && fullNameConsent}
+            disabled={!canShowFullName}
+            onChange={(e) => setFullNameConsent(e.target.checked)}
+          />
+          <span>Mostra il mio nome e cognome sul sito pubblico</span>
+        </label>
+        {fullName && fullNameBlocker && <p>{fullNameBlocker}</p>}
+      </section>
+
+      <section className="privacy-section">
+        <h2>3 · Social media</h2>
         <p>
           Foto, video, highlight di gara e altri contenuti che ti ritraggono possono essere
           pubblicati sui canali social pubblici del team (Instagram, Facebook) e su Discord, per

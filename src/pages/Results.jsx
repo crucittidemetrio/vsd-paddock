@@ -1,3 +1,4 @@
+import { publicName } from '../utils/driverName';
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTracks, useCars } from '../hooks/useBestLaps';
@@ -425,8 +426,8 @@ function ResultRow({ rec, ref_, drv, socialFlags }) {
       <div className="rr-driver">
         {drv ? (
           <Link to={`/roster/${drv.driver_id}`} className="driver-link">
-            <Avatar name={drv.display_name} driverId={drv.driver_id} size={28} photoUrl={resolvePhotoUrl(drv.driver_id, socialFlags)} />
-            <span className="driver-link-name">{drv.display_name}</span>
+            <Avatar name={publicName(drv)} driverId={drv.driver_id} size={28} photoUrl={resolvePhotoUrl(drv.driver_id, socialFlags)} />
+            <span className="driver-link-name">{publicName(drv)}</span>
           </Link>
         ) : (rec.driver_name_external || rec.driver_id)}
       </div>

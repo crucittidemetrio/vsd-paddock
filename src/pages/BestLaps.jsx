@@ -1,3 +1,4 @@
+import { publicName } from '../utils/driverName';
 import { useState, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { upload } from '@vercel/blob/client';
@@ -297,8 +298,8 @@ function LeaderboardView({ filters, driverMap, tracks, cars, isStaff }) {
               <td>
                 {driver ? (
                   <Link to={`/roster/${driver.driver_id}`} className="driver-link">
-                    <Avatar name={driver.display_name} driverId={driver.driver_id} size={28} photoUrl={resolvePhotoUrl(driver.driver_id, socialFlags)} />
-                    <span className="driver-link-name">{driver.display_name}</span>
+                    <Avatar name={publicName(driver)} driverId={driver.driver_id} size={28} photoUrl={resolvePhotoUrl(driver.driver_id, socialFlags)} />
+                    <span className="driver-link-name">{publicName(driver)}</span>
                     {driver.is_ex_vsd && <span className="lap-badge-unclassified">EX</span>}
                   </Link>
                 ) : rec.driver_id}
@@ -402,7 +403,7 @@ function PendingView({ filters, driverMap, tracks, cars }) {
                 <td>{formatTrack(l.track_id, tracks)}</td>
                 <td>{carClass[l.car_id] ? <span className="lap-badge-record">{carClass[l.car_id]}</span> : '—'}</td>
                 <td>{formatCar(l.car_id, cars)}</td>
-                <td>{d ? d.display_name : l.driver_id}</td>
+                <td>{d ? publicName(d) : l.driver_id}</td>
                 <td><LapTime ms={l.lap_time_ms} /></td>
                 <td className="pending-source">{l.notes || '—'}</td>
                 <td><VerifyToggle lap={l} /></td>

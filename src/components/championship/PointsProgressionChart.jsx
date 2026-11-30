@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useDrivers } from '../../hooks/useRoster';
+import { publicName } from '../../utils/driverName';
+import { useMemo, useState, useCallback } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer,
@@ -31,6 +33,13 @@ export default function PointsProgressionChart({ championshipId, className, curr
     enabled: Boolean(championshipId),
   });
 
+  // Series names double as chart data keys, so every use goes through nameOf.
+  const { data: drivers } = useDrivers();
+  const nameOf = useCallback((s) => {
+    const info = (drivers || []).find(d => d.driver_id === s.driver_id);
+    return publicName(info) || s.display_name || s.driver_id || '—';
+  }, [drivers]);
+
   const [mode, setMode] = useState('points'); // 'points' | 'positions'
 
   // Modalità "Posizioni": una riga per round disputato, valore = posizione
@@ -42,13 +51,13 @@ export default function PointsProgressionChart({ championshipId, className, curr
       const r = data.rounds[roundIdx];
       const row = { label: r.label, date: r.date };
       (data.series || []).forEach(s => {
-        const name = s.display_name || s.driver_id || '—';
+        const name = nameOf(s);
         row[name] = positions[seriesKey(s)]?.[j] ?? null;
       });
       return row;
     });
     return { rows, fieldSize: (data.series || []).length };
-  }, [data]);
+  }, [data, nameOf]);
 
   // Solo round già disputati (almeno un punto assegnato): prima i round
   // futuri comparivano come linee piatte fino a fine stagione.
@@ -59,12 +68,12 @@ export default function PointsProgressionChart({ championshipId, className, curr
       const r = data.rounds[i];
       const row = { label: r.label, date: r.date };
       (data.series || []).forEach(s => {
-        const name = s.display_name || s.driver_id || '—';
+        const name = nameOf(s);
         row[name] = s.points[i];
       });
       return row;
     });
-  }, [data]);
+  }, [data, nameOf]);
 
   const shownSeries = useMemo(() => {
     if (!data?.series?.length) return [];
@@ -134,7 +143,7 @@ export default function PointsProgressionChart({ championshipId, className, curr
             />
             <Legend wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
             {shownSeries.map((s, i) => {
-              const name = s.display_name || s.driver_id || '—';
+              const name = nameOf(s);
               const isMine = currentDriverId && s.driver_id === currentDriverId;
               return (
                 <Line

@@ -1,3 +1,4 @@
+import { publicName } from '../utils/driverName';
 import { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useChampionshipStandings } from '../hooks/useChampionshipStandings';
@@ -520,8 +521,8 @@ function DriverCell({ driver, driverInfo }) {
   if (driver.is_vsd && driverInfo) {
     return (
       <Link to={`/roster/${driverInfo.driver_id}`} className={styles.stDriverLink}>
-        <Avatar name={driverInfo.display_name} driverId={driverInfo.driver_id} size={24} photoUrl={photoUrl} />
-        <span className={styles.stDriverName}>{driverInfo.display_name}</span>
+        <Avatar name={publicName(driverInfo)} driverId={driverInfo.driver_id} size={24} photoUrl={photoUrl} />
+        <span className={styles.stDriverName}>{publicName(driverInfo)}</span>
         <span className={styles.stVsdBadge}>VSD</span>
       </Link>
     );

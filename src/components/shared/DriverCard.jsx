@@ -1,3 +1,4 @@
+import { publicName } from '../../utils/driverName';
 import { Link } from 'react-router-dom';
 import Avatar from './Avatar';
 import SimBadge from './SimBadge';
@@ -31,7 +32,7 @@ export default function DriverCard({ driver, compact = false, online }) {
     >
       <div className="driver-card-top">
         <Avatar
-          name={driver.display_name}
+          name={publicName(driver)}
           driverId={driver.driver_id}
           size={compact ? 44 : 56}
           photoUrl={photoUrl}
@@ -58,7 +59,7 @@ export default function DriverCard({ driver, compact = false, online }) {
         </div>
       </div>
 
-      <div className="driver-card-name">{driver.display_name}</div>
+      <div className="driver-card-name">{publicName(driver)}</div>
 
       {isStaff && !isEx && (
         <div className="driver-card-role">
