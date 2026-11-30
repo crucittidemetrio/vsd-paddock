@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { LABELS } from '../../utils/constants';
+import SearchLauncher from '../search/SearchLauncher';
 import './TopBar.css';
 
 export default function TopBar({ onHamburgerClick = () => {} }) {
@@ -27,6 +28,7 @@ export default function TopBar({ onHamburgerClick = () => {} }) {
           <span className="status-dot" />
           <span className="status-text">SYSTEM ONLINE</span>
         </div>
+        <SearchLauncher />
       </div>
 
       <div className="topbar-right">
