@@ -9,19 +9,26 @@ import { withPrepositionA } from '../../utils/italian';
  * Props:
  *   feature  — descrizione di cosa è gated (es. "i report qualitativi")
  *   compact  — true per layout inline più piccolo
+ *   title    — titolo del riquadro
+ *   message  — testo completo, al posto della frase costruita da feature
+ *   showLogin — false se l'utente ha già effettuato l'accesso
  */
-export default function LoginPrompt({ feature = 'questa sezione', compact = false }) {
+export default function LoginPrompt({
+  feature = 'questa sezione', compact = false, title = 'Accesso riservato', message, showLogin = true,
+}) {
   return (
     <div className={`${styles.prompt} ${compact ? styles.compact : ''}`}>
       <div className={styles.icon}>🔒</div>
       <div className={styles.body}>
-        <h3 className={styles.title}>Accesso riservato</h3>
+        <h3 className={styles.title}>{title}</h3>
         <p className={styles.message}>
-          Per accedere {withPrepositionA(feature)} effettua il login con il tuo account Discord.
+          {message || `Per accedere ${withPrepositionA(feature)} effettua il login con il tuo account Discord.`}
         </p>
-        <Link to="/login" className={styles.button}>
-          Accedi con Discord
-        </Link>
+        {showLogin && (
+          <Link to="/login" className={styles.button}>
+            Accedi con Discord
+          </Link>
+        )}
       </div>
     </div>
   );

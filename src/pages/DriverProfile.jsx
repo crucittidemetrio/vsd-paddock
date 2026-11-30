@@ -27,6 +27,7 @@ import AdminDriverPanel from '../components/profile/AdminDriverPanel';
 import MyIncidentsPanel from '../components/profile/MyIncidentsPanel';
 import { ROLES } from '../utils/constants';
 import DriverCard from '../components/wow/DriverCard';
+import LoginPrompt from '../components/auth/LoginPrompt';
 import { useAcademyRanking } from '../hooks/useAcademy';
 import { formatTrack, formatCar, formatDate } from '../utils/format';
 import './DriverProfile.css';
@@ -34,7 +35,7 @@ import './Page.css';
 
 export default function DriverProfile() {
   const { driverId } = useParams();
-  const { driver: authDriver, isVsdPilot } = useAuth();
+  const { driver: authDriver, isVsdPilot, isAuthenticated } = useAuth();
   // Elo/Safety per la card: dati riservati ai piloti (academy.ranking
   // richiede l'accesso) — per i visitatori la card mostra solo le gare.
   const { data: rankingData } = useAcademyRanking(isVsdPilot ? 'LMU' : null);
@@ -390,9 +391,9 @@ export default function DriverProfile() {
               number={driver.race_number}
               elo={eloEntry?.elo}
               safety={safetyEntry?.safety_rank}
-              races={racesCount}
-              wins={wins}
-              podiums={podiums}
+              races={isVsdPilot ? racesCount : undefined}
+              wins={isVsdPilot ? wins : undefined}
+              podiums={isVsdPilot ? podiums : undefined}
             />
           )}
         </div>
@@ -404,260 +405,274 @@ export default function DriverProfile() {
       {isOwnProfile && <CompanionTokenPanel />}
       {isOwnProfile && <MyIncidentsPanel driverId={driverId} />}
 
-      {/* STATS */}
-      <div className="stats-grid">
-        <StatCard label="Best Laps" value={totalLaps} sub={`${verifiedLaps} verificati`} />
-        <StatCard label="Gare disputate" value={racesCount} sub="totali" />
-        <StatCard label="Podi" value={podiums} sub={`${wins} vittorie`} accent="orange" />
-        <StatCard
-          label="Posizione media"
-          value={avgPosition}
-          sub={`${validRaces.length} gare valide`}
+      {/* Stats, laps and history come from endpoints reserved to VSD pilots:
+          without access they would all read as zero. */}
+      {!isVsdPilot ? (
+        <LoginPrompt
+          title="Dati riservati"
+          message={isAuthenticated
+            ? 'Statistiche, campionati, best lap e storico gare sono riservati ai piloti VSD.'
+            : 'Statistiche, campionati, best lap e storico gare sono visibili ai piloti VSD che hanno effettuato l\'accesso.'}
+          showLogin={!isAuthenticated}
         />
-        <StatCard
-          label="Punti totali"
-          value={totalPoints}
-          sub="stagione corrente"
-          accent="orange"
-        />
-        <StatCard label="Membro dal" value={driver.join_date?.split('-')[0] || '—'} sub="anno entrata" />
-        {skillIndex && (
+      ) : (
+        <>
+        {/* STATS */}
+        <div className="stats-grid">
+          <StatCard label="Best Laps" value={totalLaps} sub={`${verifiedLaps} verificati`} />
+          <StatCard label="Gare disputate" value={racesCount} sub="totali" />
+          <StatCard label="Podi" value={podiums} sub={`${wins} vittorie`} accent="orange" />
           <StatCard
-            label="Indice skill"
-            value={skillIndex.score}
-            sub={`${skillIndex.races_counted} gare cross-sim`}
-            accent="cyan"
-            title="55% posizione media normalizzata + 25% tasso podi + 20% (1 - penalità incidenti), ultime gare cross-sim. Segnale di forma RECENTE — non sostituisce i Punti Merito di stagione."
+            label="Posizione media"
+            value={avgPosition}
+            sub={`${validRaces.length} gare valide`}
           />
-        )}
-        {skillIndex && (
           <StatCard
-            label="Passo"
-            value={`${skillIndex.avg_finish_pct}%`}
-            sub={`${skillIndex.podium_rate}% podi`}
-            accent="blue"
-            title="Posizione media normalizzata sul campo di gara + tasso podi: quanto è veloce, a prescindere dalla pulizia di guida (come l'iRating in iRacing)."
+            label="Punti totali"
+            value={totalPoints}
+            sub="stagione corrente"
+            accent="orange"
           />
-        )}
-        {skillIndex && (
-          <StatCard
-            label="Pulizia"
-            value={skillIndex.avg_incidents != null ? skillIndex.avg_incidents : '—'}
-            sub={skillIndex.avg_incidents != null ? 'incidenti/gara' : 'dati insufficienti'}
-            accent={cleanlinessAccent(skillIndex.avg_incidents)}
-            title="Incidenti medi per gara: quanto è pulita la guida, indipendentemente dal risultato (come la Safety Rating in iRacing). Meno è meglio."
-          />
-        )}
-      </div>
-      {skillIndex && (
-        <p className="skill-index-crosslink">
-          L'Indice Skill misura la forma recente. Per la classifica cumulativa di
-          stagione vedi i <Link to="/academy">Punti Merito</Link>.
-        </p>
-      )}
-
-      {/* TRAGUARDI */}
-      {achievements.length > 0 && (
-        <div className="achievements-wrap">
-          {achievements.map(a => (
-            <span key={a.label} className={`achievement-badge achievement-${a.tone}`}>
-              <span className="achievement-icon">{a.icon}</span>
-              {a.label}
-            </span>
-          ))}
+          <StatCard label="Membro dal" value={driver.join_date?.split('-')[0] || '—'} sub="anno entrata" />
+          {skillIndex && (
+            <StatCard
+              label="Indice skill"
+              value={skillIndex.score}
+              sub={`${skillIndex.races_counted} gare cross-sim`}
+              accent="cyan"
+              title="55% posizione media normalizzata + 25% tasso podi + 20% (1 - penalità incidenti), ultime gare cross-sim. Segnale di forma RECENTE — non sostituisce i Punti Merito di stagione."
+            />
+          )}
+          {skillIndex && (
+            <StatCard
+              label="Passo"
+              value={`${skillIndex.avg_finish_pct}%`}
+              sub={`${skillIndex.podium_rate}% podi`}
+              accent="blue"
+              title="Posizione media normalizzata sul campo di gara + tasso podi: quanto è veloce, a prescindere dalla pulizia di guida (come l'iRating in iRacing)."
+            />
+          )}
+          {skillIndex && (
+            <StatCard
+              label="Pulizia"
+              value={skillIndex.avg_incidents != null ? skillIndex.avg_incidents : '—'}
+              sub={skillIndex.avg_incidents != null ? 'incidenti/gara' : 'dati insufficienti'}
+              accent={cleanlinessAccent(skillIndex.avg_incidents)}
+              title="Incidenti medi per gara: quanto è pulita la guida, indipendentemente dal risultato (come la Safety Rating in iRacing). Meno è meglio."
+            />
+          )}
         </div>
-      )}
+        {skillIndex && (
+          <p className="skill-index-crosslink">
+            L'Indice Skill misura la forma recente. Per la classifica cumulativa di
+            stagione vedi i <Link to="/academy">Punti Merito</Link>.
+          </p>
+        )}
 
-      {/* FORMA RECENTE */}
-      {historyRaces.length > 0 && (
-        <div className="form-recente-wrap">
-          <div className="form-recente-label">Forma recente</div>
-          <div className="form-recente-strip">
-            {historyRaces.slice(0, 5).map((r, i) => {
-              const raceName = racesById[r.race_id]?.race_name || r.race_id;
-              const pos = r.finish_position;
-              const cls = r.dnf
-                ? 'form-dnf'
-                : pos === 1 ? 'form-p1'
-                : pos <= 3  ? 'form-podium'
-                : pos <= 10 ? 'form-normal'
-                : 'form-dim';
-              const label = r.dnf ? 'DNF' : pos ? `P${pos}` : '?';
-              return (
-                <Link
-                  key={r.race_id + i}
-                  to={`/race/${r.race_id}`}
-                  className={`form-badge ${cls}`}
-                  title={raceName}
-                >
-                  {label}
-                </Link>
-              );
-            })}
+        {/* TRAGUARDI */}
+        {achievements.length > 0 && (
+          <div className="achievements-wrap">
+            {achievements.map(a => (
+              <span key={a.label} className={`achievement-badge achievement-${a.tone}`}>
+                <span className="achievement-icon">{a.icon}</span>
+                {a.label}
+              </span>
+            ))}
           </div>
-        </div>
-      )}
-
-      {/* CURVA DI MIGLIORAMENTO */}
-      <LapProgressionChart driverId={driverId} tracks={tracks} cars={cars} />
-
-      {/* ANDAMENTO INDICE SKILL */}
-      <SkillIndexHistoryChart driverId={driverId} />
-
-      {/* CLASSI DOMINANTI */}
-      <MyDominantClassesWidget driverId={driverId} />
-
-      {/* CAMPIONATI */}
-      <ChampionshipsSection participations={champData?.participations} />
-
-      {/* BEST LAPS PERSONALI */}
-      <section className="profile-section">
-        <div className="section-head">
-          <h3 className="section-title">Best Laps Personali</h3>
-          <span className="section-meta">{uniqueLaps.length} tempi registrati</span>
-        </div>
-
-        {uniqueLaps.length > 0 ? (
-          <>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Sim</th>
-                    <th>Tracciato</th>
-                    <th>Auto</th>
-                    <th className="num">Tempo</th>
-                    <th>Cond.</th>
-                    <th>Verifica</th>
-                    <th>Data</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(showAllLaps ? uniqueLaps : uniqueLaps.slice(0, 10)).map((lap, idx) => (
-                    <tr key={lap.lap_id}>
-                      <td><SimBadge sim={lap.sim} size="sm" /></td>
-                      <td className="cell-track">{formatTrack(lap.track_id, tracks)}</td>
-                      <td className="cell-car">{formatCar(lap.car_id, cars)}</td>
-                      <td className="num">
-                        <LapTime
-                          ms={lap.lap_time_ms}
-                          emphasis={idx === 0 ? 'best' : 'normal'}
-                          size="md"
-                        />
-                      </td>
-                      <td>
-                        <span className={`cond-tag cond-${lap.conditions}`}>
-                          {lap.conditions}
-                        </span>
-                      </td>
-                      <td>
-                        {lap.verified_by ? (
-                          <span className="verify-yes">✓ verificato</span>
-                        ) : (
-                          <span className="verify-no">in attesa</span>
-                        )}
-                      </td>
-                      <td className="cell-date">{formatDate(lap.set_date)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {uniqueLaps.length > 10 && (
-              <button className="show-all-btn" onClick={() => setShowAllLaps(v => !v)}>
-                {showAllLaps ? '▲ Mostra meno' : `▼ Mostra tutti (${uniqueLaps.length})`}
-              </button>
-            )}
-          </>
-        ) : (
-          <div className="empty-state">Nessun tempo registrato.</div>
         )}
-      </section>
 
-      {/* RACE HISTORY */}
-      <section className="profile-section">
-        <div className="section-head">
-          <h3 className="section-title">Storico Gare</h3>
-          <span className="section-meta">{historyRaces.length} gare</span>
-        </div>
+        {/* FORMA RECENTE */}
+        {historyRaces.length > 0 && (
+          <div className="form-recente-wrap">
+            <div className="form-recente-label">Forma recente</div>
+            <div className="form-recente-strip">
+              {historyRaces.slice(0, 5).map((r, i) => {
+                const raceName = racesById[r.race_id]?.race_name || r.race_id;
+                const pos = r.finish_position;
+                const cls = r.dnf
+                  ? 'form-dnf'
+                  : pos === 1 ? 'form-p1'
+                  : pos <= 3  ? 'form-podium'
+                  : pos <= 10 ? 'form-normal'
+                  : 'form-dim';
+                const label = r.dnf ? 'DNF' : pos ? `P${pos}` : '?';
+                return (
+                  <Link
+                    key={r.race_id + i}
+                    to={`/race/${r.race_id}`}
+                    className={`form-badge ${cls}`}
+                    title={raceName}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
-        {historyRaces.length > 0 ? (
-          <>
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Data</th>
-                    <th>Gara</th>
-                    <th>Sim</th>
-                    <th className="num">Griglia</th>
-                    <th className="num">Arrivo</th>
-                    <th className="num">Best Lap</th>
-                    <th className="num">Inc.</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(showAllHistory ? historyRaces : historyRaces.slice(0, 10)).map(r => {
-                    const race = racesById[r.race_id];
-                    const delta = r.grid_position != null && r.finish_position != null
-                      ? r.grid_position - r.finish_position
-                      : null;
-                    return (
-                      <tr key={r.race_id}>
-                        <td className="cell-date">{formatDate(r.set_date) || '—'}</td>
-                        <td className="cell-race">
-                          <Link to={`/race/${r.race_id}`} className="cell-race-link">
-                            {race?.race_name || r.race_id}
-                          </Link>
+        {/* CURVA DI MIGLIORAMENTO */}
+        <LapProgressionChart driverId={driverId} tracks={tracks} cars={cars} />
+
+        {/* ANDAMENTO INDICE SKILL */}
+        <SkillIndexHistoryChart driverId={driverId} />
+
+        {/* CLASSI DOMINANTI */}
+        <MyDominantClassesWidget driverId={driverId} />
+
+        {/* CAMPIONATI */}
+        <ChampionshipsSection participations={champData?.participations} />
+
+        {/* BEST LAPS PERSONALI */}
+        <section className="profile-section">
+          <div className="section-head">
+            <h3 className="section-title">Best Laps Personali</h3>
+            <span className="section-meta">{uniqueLaps.length} tempi registrati</span>
+          </div>
+
+          {uniqueLaps.length > 0 ? (
+            <>
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Sim</th>
+                      <th>Tracciato</th>
+                      <th>Auto</th>
+                      <th className="num">Tempo</th>
+                      <th>Cond.</th>
+                      <th>Verifica</th>
+                      <th>Data</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(showAllLaps ? uniqueLaps : uniqueLaps.slice(0, 10)).map((lap, idx) => (
+                      <tr key={lap.lap_id}>
+                        <td><SimBadge sim={lap.sim} size="sm" /></td>
+                        <td className="cell-track">{formatTrack(lap.track_id, tracks)}</td>
+                        <td className="cell-car">{formatCar(lap.car_id, cars)}</td>
+                        <td className="num">
+                          <LapTime
+                            ms={lap.lap_time_ms}
+                            emphasis={idx === 0 ? 'best' : 'normal'}
+                            size="md"
+                          />
                         </td>
                         <td>
-                          {race?.sim ? <SimBadge sim={race.sim} size="sm" /> : '—'}
+                          <span className={`cond-tag cond-${lap.conditions}`}>
+                            {lap.conditions}
+                          </span>
                         </td>
-                        <td className="num">
-                          {r.grid_position != null ? r.grid_position : '—'}
+                        <td>
+                          {lap.verified_by ? (
+                            <span className="verify-yes">✓ verificato</span>
+                          ) : (
+                            <span className="verify-no">in attesa</span>
+                          )}
                         </td>
-                        <td className="num">
-                          {r.dnf ? (
-                            <span className="finish-pos finish-dnf">DNF</span>
-                          ) : r.finish_position != null ? (
-                            <>
-                              <span className={`finish-pos${r.finish_position <= 3 ? ' is-podium' : ''}`}>
-                                P{r.finish_position}
-                              </span>
-                              {delta != null && delta !== 0 && (
-                                <span className={`pos-delta${delta > 0 ? ' is-gain' : ' is-loss'}`}>
-                                  {delta > 0 ? `+${delta}` : delta}
-                                </span>
-                              )}
-                            </>
-                          ) : '—'}
-                        </td>
-                        <td className="num">
-                          <LapTime ms={r.best_lap_ms} size="sm" />
-                        </td>
-                        <td className="num">
-                          {r.incidents != null ? (
-                            <span className={r.incidents > 0 ? 'inc-bad' : 'inc-clean'}>
-                              {r.incidents}
-                            </span>
-                          ) : '—'}
-                        </td>
+                        <td className="cell-date">{formatDate(lap.set_date)}</td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {historyRaces.length > 10 && (
-              <button className="show-all-btn" onClick={() => setShowAllHistory(v => !v)}>
-                {showAllHistory ? '▲ Mostra meno' : `▼ Mostra tutte (${historyRaces.length})`}
-              </button>
-            )}
-          </>
-        ) : (
-          <div className="empty-state">Nessuna gara disputata.</div>
-        )}
-      </section>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {uniqueLaps.length > 10 && (
+                <button className="show-all-btn" onClick={() => setShowAllLaps(v => !v)}>
+                  {showAllLaps ? '▲ Mostra meno' : `▼ Mostra tutti (${uniqueLaps.length})`}
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="empty-state">Nessun tempo registrato.</div>
+          )}
+        </section>
+
+        {/* RACE HISTORY */}
+        <section className="profile-section">
+          <div className="section-head">
+            <h3 className="section-title">Storico Gare</h3>
+            <span className="section-meta">{historyRaces.length} gare</span>
+          </div>
+
+          {historyRaces.length > 0 ? (
+            <>
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Gara</th>
+                      <th>Sim</th>
+                      <th className="num">Griglia</th>
+                      <th className="num">Arrivo</th>
+                      <th className="num">Best Lap</th>
+                      <th className="num">Inc.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(showAllHistory ? historyRaces : historyRaces.slice(0, 10)).map(r => {
+                      const race = racesById[r.race_id];
+                      const delta = r.grid_position != null && r.finish_position != null
+                        ? r.grid_position - r.finish_position
+                        : null;
+                      return (
+                        <tr key={r.race_id}>
+                          <td className="cell-date">{formatDate(r.set_date) || '—'}</td>
+                          <td className="cell-race">
+                            <Link to={`/race/${r.race_id}`} className="cell-race-link">
+                              {race?.race_name || r.race_id}
+                            </Link>
+                          </td>
+                          <td>
+                            {race?.sim ? <SimBadge sim={race.sim} size="sm" /> : '—'}
+                          </td>
+                          <td className="num">
+                            {r.grid_position != null ? r.grid_position : '—'}
+                          </td>
+                          <td className="num">
+                            {r.dnf ? (
+                              <span className="finish-pos finish-dnf">DNF</span>
+                            ) : r.finish_position != null ? (
+                              <>
+                                <span className={`finish-pos${r.finish_position <= 3 ? ' is-podium' : ''}`}>
+                                  P{r.finish_position}
+                                </span>
+                                {delta != null && delta !== 0 && (
+                                  <span className={`pos-delta${delta > 0 ? ' is-gain' : ' is-loss'}`}>
+                                    {delta > 0 ? `+${delta}` : delta}
+                                  </span>
+                                )}
+                              </>
+                            ) : '—'}
+                          </td>
+                          <td className="num">
+                            <LapTime ms={r.best_lap_ms} size="sm" />
+                          </td>
+                          <td className="num">
+                            {r.incidents != null ? (
+                              <span className={r.incidents > 0 ? 'inc-bad' : 'inc-clean'}>
+                                {r.incidents}
+                              </span>
+                            ) : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {historyRaces.length > 10 && (
+                <button className="show-all-btn" onClick={() => setShowAllHistory(v => !v)}>
+                  {showAllHistory ? '▲ Mostra meno' : `▼ Mostra tutte (${historyRaces.length})`}
+                </button>
+              )}
+            </>
+          ) : (
+            <div className="empty-state">Nessuna gara disputata.</div>
+          )}
+        </section>
+        </>
+      )}
     </div>
   );
 }
