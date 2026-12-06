@@ -58,7 +58,7 @@ const CALENDAR = [
   { round: 'R3', circuit: 'Daytona International Speedway', date: '20–21 Ottobre 2026' },
   { round: 'R4', circuit: 'Autodromo Nazionale Monza', date: '3–4 Novembre 2026' },
   { round: 'R5', circuit: 'Bahrain International Circuit', date: '17–18 Novembre 2026' },
-  { round: 'R6', circuit: 'Indianapolis Motor Speedway', date: '1–2 Dicembre 2026', note: 'Layout da confermare' },
+  { round: 'R6', circuit: 'Circuit de Spa-Francorchamps', date: '1–2 Dicembre 2026', note: 'Sostituisce Indianapolis' },
   { round: 'R7', circuit: 'Circuit de la Sarthe — Le Mans', date: '15–16 Dicembre 2026', finale: true },
 ];
 
