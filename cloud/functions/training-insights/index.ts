@@ -75,6 +75,212 @@ function parseDate(value: unknown): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
+
+const LOG_SIMS = ['LMU', 'ACE', 'IRC'];
+const LOG_KINDS = ['baseline', 'drill', 'time_attack', 'long_run', 'other'];
+const MIN_LAP_MS = 20_000;
+const MAX_LAP_MS = 1_200_000;
+const MAX_LAPS_PER_SESSION = 500;
+
+function median(values: number[]): number | null {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+}
+
+function stdev(values: number[]): number | null {
+  if (values.length < 2) return null;
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  const variance = values.reduce((a, b) => a + (b - mean) ** 2, 0) / (values.length - 1);
+  return Math.round(Math.sqrt(variance));
+}
+
+// Metriche derivate (devono restare allineate a src/utils/trainingMetrics.js):
+//  best    = giro più veloce
+//  median5 = mediana dei 5 giri più veloci (ritmo "pulito")
+//  stdev10 = deviazione standard dei 10 giri più veloci (costanza)
+//  valid%  = giri validi / (validi + invalidi)
+function computeMetrics(lapsMs: number[], invalidLaps: number) {
+  const sorted = [...lapsMs].sort((a, b) => a - b);
+  const total = lapsMs.length + invalidLaps;
+  return {
+    best_ms: sorted.length ? sorted[0] : null,
+    median5_ms: median(sorted.slice(0, 5)),
+    stdev10_ms: stdev(sorted.slice(0, 10)),
+    valid_pct: total > 0 ? Math.round((lapsMs.length / total) * 10000) / 100 : null,
+  };
+}
+
+function cleanText(v: unknown, max = 2000): string | null {
+  if (v === undefined || v === null) return null;
+  const t = String(v).trim();
+  return t ? t.slice(0, max) : null;
+}
+
+function validateLogInput(input: any): { error?: string; value?: any } {
+  const sim = String(input?.sim || '').toUpperCase();
+  if (!LOG_SIMS.includes(sim)) return { error: 'Simulatore non valido' };
+  const trackId = cleanText(input?.track_id, 120);
+  if (!trackId) return { error: 'Pista obbligatoria' };
+  const kind = input?.kind ? String(input.kind) : 'drill';
+  if (!LOG_KINDS.includes(kind)) return { error: 'Tipo sessione non valido' };
+
+  const date = input?.session_date ? String(input.session_date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date).getTime())) return { error: 'Data non valida' };
+
+  const rawLaps = Array.isArray(input?.laps_ms) ? input.laps_ms : [];
+  if (rawLaps.length > MAX_LAPS_PER_SESSION) return { error: 'Troppi giri (max ' + MAX_LAPS_PER_SESSION + ')' };
+  const laps: number[] = [];
+  for (const x of rawLaps) {
+    const n = Math.round(Number(x));
+    if (!Number.isFinite(n) || n < MIN_LAP_MS || n > MAX_LAP_MS) return { error: 'Tempo sul giro fuori range: ' + x };
+    laps.push(n);
+  }
+
+  const invalid = Math.round(Number(input?.invalid_laps ?? 0));
+  if (!Number.isFinite(invalid) || invalid < 0 || invalid > 1000) return { error: 'Giri non validi: valore errato' };
+
+  let duration: number | null = null;
+  if (input?.duration_min !== undefined && input?.duration_min !== null && input?.duration_min !== '') {
+    duration = Math.round(Number(input.duration_min));
+    if (!Number.isFinite(duration) || duration < 1 || duration > 720) return { error: 'Durata non valida (1-720 min)' };
+  }
+  let week: number | null = null;
+  if (input?.plan_week !== undefined && input?.plan_week !== null && input?.plan_week !== '') {
+    week = Math.round(Number(input.plan_week));
+    if (!Number.isFinite(week) || week < 1 || week > 12) return { error: 'Settimana piano non valida (1-12)' };
+  }
+
+  return {
+    value: {
+      sim,
+      track_id: trackId,
+      car_id: cleanText(input?.car_id, 120),
+      session_date: date,
+      kind,
+      duration_min: duration,
+      laps_ms: laps,
+      invalid_laps: invalid,
+      plan_week: week,
+      focus: cleanText(input?.focus, 300),
+      insight: cleanText(input?.insight),
+      next_action: cleanText(input?.next_action),
+      setup_note: cleanText(input?.setup_note),
+      ...computeMetrics(laps, invalid),
+    },
+  };
+}
+
+async function handleLogAction(action: string, payload: any, me: any) {
+  // Client service-role: RLS bypassata → la proprietà è imposta qui.
+  const db: any = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const isAdmin = me.role === 'admin';
+
+  if (action === 'training.log.list') {
+    let targetId = me.id;
+    if (isAdmin && payload?.driver_code) {
+      const { data: t } = await db.from('drivers').select('id').eq('team_id', me.team_id).eq('driver_code', String(payload.driver_code)).maybeSingle();
+      if (!t) return json({ ok: false, error: 'Pilota non trovato' }, 404);
+      targetId = t.id;
+    }
+    const { data: sessions, error } = await db
+      .from('training_sessions')
+      .select('*')
+      .eq('team_id', me.team_id)
+      .eq('driver_id', targetId)
+      .order('session_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(500);
+    if (error) return json({ ok: false, error: error.message }, 400);
+    const { data: profile } = await db.from('training_profiles').select('plan_start, target_pct').eq('driver_id', targetId).maybeSingle();
+
+    let pilots: any[] | null = null;
+    if (isAdmin) {
+      const { data: ds } = await db
+        .from('drivers')
+        .select('driver_code, display_name, status, removed_at, is_system_account')
+        .eq('team_id', me.team_id);
+      pilots = (ds ?? [])
+        .filter((d: any) => !d.is_system_account && !d.removed_at && d.status === 'active')
+        .map((d: any) => ({ driver_id: d.driver_code, display_name: d.display_name }))
+        .sort((a: any, b: any) => a.display_name.localeCompare(b.display_name));
+    }
+    return json({
+      ok: true,
+      data: {
+        is_admin: isAdmin,
+        read_only: targetId !== me.id,
+        driver_code: payload?.driver_code && isAdmin ? String(payload.driver_code) : me.driver_code,
+        sessions: sessions ?? [],
+        profile: profile ?? { plan_start: null, target_pct: null },
+        pilots,
+      },
+    });
+  }
+
+  if (action === 'training.log.save') {
+    const v = validateLogInput(payload?.session);
+    if (v.error) return json({ ok: false, error: v.error }, 400);
+    const row = { ...v.value, updated_at: new Date().toISOString() };
+    const id = payload?.session?.id ? String(payload.session.id) : null;
+    if (id) {
+      const { data, error } = await db
+        .from('training_sessions')
+        .update(row)
+        .eq('id', id)
+        .eq('driver_id', me.id) // solo le proprie, anche per l'admin
+        .eq('team_id', me.team_id)
+        .select()
+        .maybeSingle();
+      if (error) return json({ ok: false, error: error.message }, 400);
+      if (!data) return json({ ok: false, error: 'Sessione non trovata' }, 404);
+      return json({ ok: true, data });
+    }
+    const { data, error } = await db
+      .from('training_sessions')
+      .insert({ ...row, team_id: me.team_id, driver_id: me.id })
+      .select()
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 400);
+    return json({ ok: true, data });
+  }
+
+  if (action === 'training.log.delete') {
+    const id = payload?.id ? String(payload.id) : null;
+    if (!id) return json({ ok: false, error: 'id mancante' }, 400);
+    const { data, error } = await db
+      .from('training_sessions')
+      .delete()
+      .eq('id', id)
+      .eq('driver_id', me.id)
+      .eq('team_id', me.team_id)
+      .select('id');
+    if (error) return json({ ok: false, error: error.message }, 400);
+    if (!data?.length) return json({ ok: false, error: 'Sessione non trovata' }, 404);
+    return json({ ok: true, data: { id } });
+  }
+
+  if (action === 'training.profile.save') {
+    const start = payload?.plan_start ? String(payload.plan_start).slice(0, 10) : null;
+    if (start && (!/^\d{4}-\d{2}-\d{2}$/.test(start) || isNaN(new Date(start).getTime()))) return json({ ok: false, error: 'Data non valida' }, 400);
+    let target: number | null = null;
+    if (payload?.target_pct !== undefined && payload?.target_pct !== null && payload?.target_pct !== '') {
+      target = Number(payload.target_pct);
+      if (!Number.isFinite(target) || target < 0 || target > 50) return json({ ok: false, error: 'Obiettivo non valido (0-50%)' }, 400);
+    }
+    const { data, error } = await db
+      .from('training_profiles')
+      .upsert({ driver_id: me.id, team_id: me.team_id, plan_start: start, target_pct: target, updated_at: new Date().toISOString() })
+      .select('plan_start, target_pct')
+      .single();
+    if (error) return json({ ok: false, error: error.message }, 400);
+    return json({ ok: true, data });
+  }
+
+  return json({ ok: false, error: 'Azione sconosciuta: ' + action }, 400);
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
@@ -111,6 +317,10 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!me) return json({ ok: false, error: 'Auth richiesto' }, 401);
+
+    const action = payload?.action ? String(payload.action) : 'training.insights';
+    if (action !== 'training.insights') return await handleLogAction(action, payload, me);
+    const isAdmin = me.role === 'admin';
 
     const sim = payload?.sim ? String(payload.sim) : 'LMU';
 
@@ -206,7 +416,9 @@ Deno.serve(async (req: Request) => {
       if (isCurrentTesserato(d.id)) ensureDriver(d.id);
     });
 
-    const driverSummaries = Object.values(byDriver)
+    // PRIVACY: i non-admin vedono solo la propria riga (allenamenti personali).
+    const visibleDrivers = Object.values(byDriver).filter((e: any) => isAdmin || e.driver_id === me.id);
+    const driverSummaries = visibleDrivers
       .map((entry: any) => {
         const tracks = Object.keys(entry.bestByTrack)
           .map((tid) => {
@@ -245,7 +457,7 @@ Deno.serve(async (req: Request) => {
 
     let readiness: any = null;
     if (readinessTrackId) {
-      readiness = Object.values(byDriver)
+      readiness = visibleDrivers
         .map((entry: any) => ({
           driver_id: driverCode(entry.driver_id),
           display_name: entry.display_name,

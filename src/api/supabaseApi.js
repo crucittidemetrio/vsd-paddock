@@ -191,6 +191,8 @@ const LEGACY_TOKEN_FALLBACK_ACTIONS = new Set([
   // Laps, Muro dei Record, Academy o Training Insights.
   'laps.list', 'laps.leaderboard', 'laps.update', 'laps.remove',
   'records.team', 'academy.ranking', 'training.insights',
+  // Registro allenamento personale (stesso slug di training.insights).
+  'training.log.list', 'training.log.save', 'training.log.delete', 'training.profile.save',
   // #360 (20/09/2026): roster.updateSelf era ESCLUSO da
   // SUPABASE_MIGRATED_ACTIONS in client.js fin da #329 proprio perché
   // non aveva questo fallback — il salvataggio "Modifica profilo"
@@ -707,6 +709,11 @@ function buildRequest(action, payload) {
   // (piano free a 100/100 Edge Function), smistate su body.action.
   if (action.startsWith('laps.autoInbox.')) {
     return { slug: 'best-laps-add', body: { ...payload, action: 'autoInbox.' + action.slice('laps.autoInbox.'.length) } };
+  }
+  // Registro allenamento: stesso slug di training.insights (tetto Edge
+  // Function), smistato su body.action con il nome completo.
+  if (action.startsWith('training.log.') || action.startsWith('training.profile.')) {
+    return { slug: 'training-insights', body: { ...payload, action } };
   }
   if (ROUTING[action]) {
     return { slug: ROUTING[action], body: payload };

@@ -133,6 +133,10 @@ const SUPABASE_MIGRATED_ACTIONS = new Set([
   'academy.ranking',
   'records.team',
   'training.insights',
+  'training.log.list',
+  'training.log.save',
+  'training.log.delete',
+  'training.profile.save',
 
   // #332 — Races/RaceResults/Championships/Standings/SkillIndex/SeasonRecap.
   // Stesso GAP NOTO e ACCETTATO di #330/#331: tutte le Edge Function di
@@ -650,6 +654,10 @@ export const api = {
 
   training: {
     insights: (sim, track_id) => call('training.insights', { sim, track_id }),
+    logList: (driver_code) => call('training.log.list', driver_code ? { driver_code } : {}),
+    logSave: (session) => call('training.log.save', { session }),
+    logDelete: (id) => call('training.log.delete', { id }),
+    profileSave: (profile) => call('training.profile.save', profile),
   },
 
   clash: {
