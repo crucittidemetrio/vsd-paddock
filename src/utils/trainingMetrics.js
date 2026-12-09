@@ -121,3 +121,85 @@ export function planWeek(planStart, today = new Date()) {
   if (days < 0) return null;
   return Math.min(12, Math.floor(days / 7) + 1);
 }
+
+// ── Chart data builders ─────────────────────────────────────────────
+
+/** Target lap time implied by a gap target (percent over the reference). */
+export function targetMs(refMs, targetPct) {
+  if (refMs == null || targetPct == null || targetPct === '') return null;
+  const pct = Number(targetPct);
+  if (!Number.isFinite(pct) || !Number.isFinite(Number(refMs))) return null;
+  return Math.round(Number(refMs) * (1 + pct / 100));
+}
+
+/** "2026-12-09" -> "09/12" */
+function shortDate(iso) {
+  const [, m, d] = String(iso).slice(0, 10).split('-');
+  return m && d ? `${d}/${m}` : String(iso);
+}
+
+/** Unique x-axis labels: two sessions on the same day become "09/12" and "09/12·2". */
+export function sessionLabels(sessions) {
+  const seen = {};
+  return sessions.map((s) => {
+    const base = shortDate(s.session_date);
+    seen[base] = (seen[base] || 0) + 1;
+    return seen[base] > 1 ? `${base}·${seen[base]}` : base;
+  });
+}
+
+/**
+ * One row per session (oldest first) for the trend / gap / quality charts.
+ * gap* are percent over refMs (null without a reference); sigma is in seconds.
+ */
+export function buildTrend(sessions, refMs = null) {
+  const ordered = [...sessions].sort((a, b) =>
+    String(a.session_date).localeCompare(String(b.session_date)) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  const labels = sessionLabels(ordered);
+  return ordered.map((s, i) => ({
+    id: s.id,
+    label: labels[i],
+    best: s.best_ms ?? null,
+    median5: s.median5_ms ?? null,
+    sigma: s.stdev10_ms != null ? Math.round(s.stdev10_ms) / 1000 : null,
+    validPct: s.valid_pct != null ? Number(s.valid_pct) : null,
+    gapBest: gapPct(s.best_ms, refMs),
+    gapMedian5: gapPct(s.median5_ms, refMs),
+  }));
+}
+
+/** Valid laps of one session in entry order; flags the fastest. */
+export function sessionLapRows(session) {
+  const laps = session?.laps_ms || [];
+  const best = laps.length ? Math.min(...laps) : null;
+  return laps.map((ms, i) => ({ lap: i + 1, ms, isBest: ms === best }));
+}
+
+/**
+ * Pace-distribution overlay: for each of the latest `maxSessions` sessions the
+ * `topN` fastest laps sorted ascending (rank 1 = best). Shows whether the whole
+ * pace curve moved, not just the single best lap.
+ */
+export function sortedOverlay(sessions, topN = 10, maxSessions = 4) {
+  const ordered = [...sessions]
+    .sort((a, b) => String(a.session_date).localeCompare(String(b.session_date)))
+    .slice(-maxSessions);
+  const labels = sessionLabels(ordered);
+  const series = ordered.map((s, i) => ({ key: `s${i}`, label: labels[i] }));
+  const sortedLaps = ordered.map((s) => [...(s.laps_ms || [])].sort((a, b) => a - b).slice(0, topN));
+  const maxLen = Math.max(0, ...sortedLaps.map((l) => l.length));
+  const rows = [];
+  for (let r = 0; r < maxLen; r++) {
+    const row = { rank: r + 1 };
+    series.forEach((ser, i) => { row[ser.key] = sortedLaps[i][r] ?? null; });
+    rows.push(row);
+  }
+  return { rows, series };
+}
+
+/** Y-axis domain (ms) that always contains the reference lines. */
+export function lapDomain(values, pad = 300) {
+  const nums = values.filter((v) => v != null && Number.isFinite(Number(v))).map(Number);
+  if (!nums.length) return ['auto', 'auto'];
+  return [Math.floor((Math.min(...nums) - pad) / 100) * 100, Math.ceil((Math.max(...nums) + pad) / 100) * 100];
+}

@@ -82,7 +82,6 @@ export default function Training() {
         <TrainingLog
           sim={activeSim}
           tracks={tracks}
-          insightsTracks={drivers.flatMap(d => d.tracks || [])}
         />
       )}
 

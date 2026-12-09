@@ -195,12 +195,54 @@ async function handleLogAction(action: string, payload: any, me: any) {
     if (error) return json({ ok: false, error: error.message }, 400);
     const { data: profile } = await db.from('training_profiles').select('plan_start, target_pct').eq('driver_id', targetId).maybeSingle();
 
+    const { data: ds } = await db
+      .from('drivers')
+      .select('id, driver_code, display_name, status, removed_at, is_system_account')
+      .eq('team_id', me.team_id);
+    const driversById: Record<string, any> = {};
+    (ds ?? []).forEach((d: any) => { driversById[d.id] = d; });
+
+    // Reference times per (sim, track, car): fastest lap of the OTHER active
+    // pilots (same convention as the gap in the progress table) plus the
+    // pilot's own best in best_laps (all session types). Same visibility as
+    // records.team: lap times are team-wide, training notes stay private.
+    const refMap = new Map<string, any>();
+    (sessions ?? []).forEach((s: any) => {
+      if (!s.car_id) return;
+      refMap.set(`${s.sim}|${s.track_id}|${s.car_id}`, {
+        sim: s.sim, track_id: s.track_id, car_id: s.car_id,
+        own_best_ms: null, ref_best_ms: null, ref_best_display: null, ref_driver_name: null,
+      });
+    });
+    if (refMap.size) {
+      const refs = [...refMap.values()];
+      const { data: lapRows } = await db
+        .from('best_laps')
+        .select('driver_id, sim, track_id, car_id, lap_time_ms, lap_time_display')
+        .eq('team_id', me.team_id)
+        .in('track_id', [...new Set(refs.map((r: any) => r.track_id))])
+        .in('car_id', [...new Set(refs.map((r: any) => r.car_id))])
+        .limit(5000);
+      (lapRows ?? []).forEach((l: any) => {
+        const r = refMap.get(`${l.sim}|${l.track_id}|${l.car_id}`);
+        const ms = Number(l.lap_time_ms);
+        if (!r || !ms || ms <= 0) return;
+        if (l.driver_id === targetId) {
+          if (r.own_best_ms == null || ms < r.own_best_ms) r.own_best_ms = ms;
+          return;
+        }
+        const d = driversById[l.driver_id];
+        if (!d || d.is_system_account || d.removed_at || d.status !== 'active') return;
+        if (r.ref_best_ms == null || ms < r.ref_best_ms) {
+          r.ref_best_ms = ms;
+          r.ref_best_display = l.lap_time_display || null;
+          r.ref_driver_name = d.display_name || d.driver_code;
+        }
+      });
+    }
+
     let pilots: any[] | null = null;
     if (isAdmin) {
-      const { data: ds } = await db
-        .from('drivers')
-        .select('driver_code, display_name, status, removed_at, is_system_account')
-        .eq('team_id', me.team_id);
       pilots = (ds ?? [])
         .filter((d: any) => !d.is_system_account && !d.removed_at && d.status === 'active')
         .map((d: any) => ({ driver_id: d.driver_code, display_name: d.display_name }))
@@ -214,6 +256,7 @@ async function handleLogAction(action: string, payload: any, me: any) {
         driver_code: payload?.driver_code && isAdmin ? String(payload.driver_code) : me.driver_code,
         sessions: sessions ?? [],
         profile: profile ?? { plan_start: null, target_pct: null },
+        references: [...refMap.values()],
         pilots,
       },
     });

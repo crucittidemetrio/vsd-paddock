@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCars } from '../hooks/useLookups';
 import {
   useDeleteTrainingSession, useSaveTrainingProfile, useSaveTrainingSession, useTrainingLog,
@@ -8,6 +7,7 @@ import { formatCar, formatDate, formatTrack } from '../utils/format';
 import {
   buildProgress, computeSessionMetrics, formatLapMs, gapPct, parseLapList, planWeek,
 } from '../utils/trainingMetrics';
+import TrainingCharts from './TrainingCharts';
 import styles from './TrainingLog.module.css';
 
 const KINDS = [
@@ -58,7 +58,7 @@ function fmtDelta(ms) {
  * dal server: il pilota riceve solo le proprie sessioni, l'admin può
  * scegliere un pilota (sola lettura).
  */
-export default function TrainingLog({ sim, tracks, insightsTracks }) {
+export default function TrainingLog({ sim, tracks }) {
   const [viewDriver, setViewDriver] = useState('');
   const logQuery = useTrainingLog(viewDriver || undefined);
   const carsQuery = useCars(sim);
@@ -90,20 +90,20 @@ export default function TrainingLog({ sim, tracks, insightsTracks }) {
     [data?.sessions, sim],
   );
   const progress = useMemo(() => buildProgress(sessions), [sessions]);
-  const teamBestByTrack = useMemo(() => {
+  // Reference per (sim, track, car): fastest lap of the other pilots + own best
+  // (computed server-side, same visibility as the team records).
+  const refByCombo = useMemo(() => {
     const m = {};
-    (insightsTracks || []).forEach(t => { if (t.team_best_ms) m[t.track_id] = t.team_best_ms; });
+    (data?.references || []).forEach(r => { m[`${r.sim}|${r.track_id}|${r.car_id}`] = r; });
     return m;
-  }, [insightsTracks]);
+  }, [data?.references]);
+  const refFor = c => (c.car_id ? refByCombo[`${c.sim}|${c.track_id}|${c.car_id}`] || null : null);
 
   const sortedTracks = [...tracks].sort((a, b) =>
     formatTrack(a.track_id, tracks).localeCompare(formatTrack(b.track_id, tracks)));
 
   const comboKey = c => `${c.track_id}|${c.car_id || ''}`;
   const activeCombo = progress.find(c => comboKey(c) === selectedCombo) || progress[0] || null;
-  const chartData = activeCombo
-    ? activeCombo.sessions.map(s => ({ date: s.session_date, best: s.best_ms, median5: s.median5_ms }))
-    : [];
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -303,26 +303,19 @@ export default function TrainingLog({ sim, tracks, insightsTracks }) {
                   <span>{formatLapMs(c.first_best_ms)}</span>
                   <span>{formatLapMs(c.last_best_ms)}</span>
                   <span className={c.delta_ms < 0 ? styles.good : c.delta_ms > 0 ? styles.bad : ''}>{fmtDelta(c.delta_ms)}</span>
-                  <span>{teamBestByTrack[c.track_id] != null
-                    ? `${gapPct(c.last_best_ms, teamBestByTrack[c.track_id]).toFixed(2)}%`
+                  <span>{refFor(c)?.ref_best_ms != null
+                    ? `${gapPct(c.last_best_ms, refFor(c).ref_best_ms).toFixed(2)}%`
                     : '—'}</span>
                 </button>
               ))}
             </div>
-            {chartData.length > 1 && (
-              <div className={styles.chart}>
-                <ResponsiveContainer width="100%" height={200}>
-                  <LineChart data={chartData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
-                    <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="date" tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 11 }} />
-                    <YAxis domain={['dataMin - 500', 'dataMax + 500']} tickFormatter={formatLapMs}
-                      tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 11 }} width={70} />
-                    <Tooltip formatter={v => formatLapMs(v)} contentStyle={{ background: '#0a0e17', border: '1px solid rgba(255,255,255,0.15)' }} />
-                    <Line type="monotone" dataKey="best" name="Best" stroke="#00d4ff" dot />
-                    <Line type="monotone" dataKey="median5" name="Mediana top5" stroke="#ffbf3f" dot strokeDasharray="4 3" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+            {activeCombo && (
+              <TrainingCharts
+                key={comboKey(activeCombo)}
+                sessions={activeCombo.sessions}
+                reference={refFor(activeCombo)}
+                targetPct={profile.target_pct}
+              />
             )}
           </>
         )}
