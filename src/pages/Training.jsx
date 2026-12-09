@@ -3,6 +3,7 @@ import { useTrainingInsights } from '../hooks/useTrainingInsights';
 import { useTracks } from '../hooks/useLookups';
 import { SIM_LIST } from '../utils/constants';
 import { formatTrack, formatGapPercent, formatDate, formatRaceDateTime, formatCountdown } from '../utils/format';
+import TrainingLog from './TrainingLog';
 import styles from './Training.module.css';
 
 function lastSessionLabel(iso) {
@@ -15,13 +16,14 @@ function lastSessionLabel(iso) {
 // nessuna modifica backend, nessun redeploy Apps Script richiesto.
 function subCopy(sim) {
   if (sim === 'IRC') {
-    return 'Calcolato dai giri sincronizzati automaticamente da Garage61 — nessun log da compilare. Solo giri di prova e time trial contano come allenamento.';
+    return 'Panoramica calcolata dai giri sincronizzati da Garage61. Solo giri di prova e time trial contano come allenamento.';
   }
-  return 'Calcolato dai giri già presenti in Best Laps (inseriti dallo staff) — nessun log separato da compilare. Solo giri di prova e time trial contano come allenamento.';
+  return 'Panoramica calcolata dai giri già presenti in Best Laps (solo prova e time trial) e registro delle tue sessioni. I dati sono personali: ogni pilota vede solo i propri.';
 }
 
 export default function Training() {
   const [activeSim, setActiveSim] = useState(SIM_LIST[0]?.id || 'LMU');
+  const [view, setView] = useState('overview'); // 'overview' | 'log'
   const [expandedDriverId, setExpandedDriverId] = useState(null);
   const [selectedTrackId, setSelectedTrackId] = useState(''); // '' = usa la prossima gara (default)
 
@@ -67,6 +69,24 @@ export default function Training() {
         ))}
       </div>
 
+      <div className={styles.tabs}>
+        <button type="button" className={`${styles.tab} ${view === 'overview' ? styles.tabActive : ''}`} onClick={() => setView('overview')}>
+          Panoramica
+        </button>
+        <button type="button" className={`${styles.tab} ${view === 'log' ? styles.tabActive : ''}`} onClick={() => setView('log')}>
+          Registro e progressi
+        </button>
+      </div>
+
+      {view === 'log' && (
+        <TrainingLog
+          sim={activeSim}
+          tracks={tracks}
+          insightsTracks={drivers.flatMap(d => d.tracks || [])}
+        />
+      )}
+
+      {view === 'overview' && <>
       {insightsQuery.isLoading && <div className={styles.loading}>Caricamento…</div>}
       {insightsQuery.error && (
         <div className={styles.errorBox}>Errore: {insightsQuery.error.message}</div>
@@ -175,6 +195,8 @@ export default function Training() {
           </div>
         </section>
       )}
+
+      </>}
 
       {/* ── Strumenti consigliati ──
           Link a software di terzi, non sviluppati da VSD: nessun codice
