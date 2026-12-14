@@ -431,8 +431,16 @@ Deno.serve(async (req: Request) => {
       if (!lastHeld[srv] || (roundIdx[r.race_id] ?? -1) > (roundIdx[lastHeld[srv]] ?? -1)) lastHeld[srv] = r.race_id;
     });
 
-    const keyOf = (r: any) =>
-      `${r.is_vsd_driver ? r.driver_id : (r.driver_name_external || 'UNKNOWN')}__${r.car_class || 'Unknown'}`;
+    // One person, one row: identity is driver_id whenever known, even on results
+    // not flagged VSD. Whether the row shows as VSD follows the driver's latest
+    // result, so someone who left the team is not split into two rows.
+    const identOf = (r: any): string => r.driver_id || r.driver_name_external || 'UNKNOWN';
+    const latestOf: Record<string, any> = {};
+    relevantResults.forEach((r: any) => {
+      const prev = latestOf[identOf(r)];
+      if (!prev || (roundIdx[r.race_id] ?? -1) >= (roundIdx[prev.race_id] ?? -1)) latestOf[identOf(r)] = r;
+    });
+    const keyOf = (r: any) => `${identOf(r)}__${r.car_class || 'Unknown'}`;
     // A driver belongs to the server where they ran most tagged races, so results
     // from an untagged race (a joint final) stay in their own server's table.
     const serverTally: Record<string, Record<string, number>> = {};
@@ -447,8 +455,8 @@ Deno.serve(async (req: Request) => {
 
     const aggregates: Record<string, any> = {};
     relevantResults.forEach((r: any) => {
-      const isVsd = !!r.is_vsd_driver;
-      const driverKey = isVsd ? r.driver_id : (r.driver_name_external || 'UNKNOWN');
+      const latest = latestOf[identOf(r)];
+      const isVsd = !!latest.is_vsd_driver;
       const aggKey = keyOf(r);
       const server = serverOfKey(aggKey);
       // One table per server and class. The label is also the car_class that
@@ -457,8 +465,8 @@ Deno.serve(async (req: Request) => {
 
       if (!aggregates[aggKey]) {
         aggregates[aggKey] = {
-          driver_id: isVsd ? r.driver_id : '',
-          driver_name_external: isVsd ? '' : r.driver_name_external,
+          driver_id: isVsd ? latest.driver_id : '',
+          driver_name_external: isVsd ? '' : latest.driver_name_external,
           is_vsd: isVsd,
           car_class: carClass,
           _server: server,
