@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: allRaces, error: racesErr } = await supabase
       .from('races')
-      .select('race_id, race_name, round, race_number, date')
+      .select('race_id, race_name, round, race_number, date, details')
       .eq('championship_id', championshipId)
       .eq('event_type', 'championship');
     if (racesErr) return json({ ok: false, error: racesErr.message }, 400);
@@ -171,7 +171,28 @@ Deno.serve(async (req: Request) => {
       relevant.forEach((r: any) => { const cls = r.car_class || 'Unknown'; counts[cls] = (counts[cls] || 0) + 1; });
       className = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || null;
     }
-    const classResults = className ? relevant.filter((r: any) => (r.car_class || 'Unknown') === className) : relevant;
+    // Split-server championships (races.details.server): the class name carries the
+    // server, e.g. "LMGT3 GOLD · Server A". Same rule as standings-by-championship.
+    const serverOfRace: Record<string, string> = {};
+    (allRaces ?? []).forEach((r: any) => { serverOfRace[r.race_id] = String(r.details?.server || '').trim(); });
+    const split = /^(.*) · Server (\S+)$/.exec(className || '');
+    const rawClass = split ? split[1] : className;
+    const server = split ? split[2] : '';
+
+    const keyOf = (r: any) =>
+      `${r.is_vsd_driver ? r.driver_id : (r.driver_name_external || 'UNKNOWN')}__${r.car_class || 'Unknown'}`;
+    const serverTally: Record<string, Record<string, number>> = {};
+    relevant.forEach((r: any) => {
+      const srv = serverOfRace[r.race_id];
+      if (!srv) return;
+      const tally = serverTally[keyOf(r)] || (serverTally[keyOf(r)] = {});
+      tally[srv] = (tally[srv] || 0) + 1;
+    });
+    const serverOfKey = (key: string): string =>
+      Object.entries(serverTally[key] || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || '';
+
+    const inClass = rawClass ? relevant.filter((r: any) => (r.car_class || 'Unknown') === rawClass) : relevant;
+    const classResults = server ? inClass.filter((r: any) => serverOfKey(keyOf(r)) === server) : inClass;
 
     const { data: teamDrivers, error: driversErr } = await supabase
       .from('drivers')
@@ -208,13 +229,21 @@ Deno.serve(async (req: Request) => {
       })
       .sort((a: any, b: any) => b.total - a.total);
 
+    // Drop the other server's races: they would only add flat segments. Totals are
+    // cumulative, so removing those points from the array keeps them correct.
+    const shown = rounds.filter((r) => !server || !serverOfRace[r.race_id] || serverOfRace[r.race_id] === server);
+
     return json({
       ok: true,
       data: {
         championship,
         class_name: className,
-        rounds: rounds.map((r) => ({ race_id: r.race_id, label: r.label, round: r.round, race_number: r.race_number, date: r.date })),
-        series,
+        rounds: shown.map((r) => ({
+          race_id: r.race_id,
+          label: server && r.round ? `R${r.round}` : r.label,
+          round: r.round, race_number: r.race_number, date: r.date,
+        })),
+        series: series.map((s: any) => ({ ...s, points: shown.map((r) => s.points[r.index]) })),
       },
     });
   } catch (e) {
