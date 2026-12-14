@@ -308,9 +308,14 @@ Deno.serve(async (req: Request) => {
 
     const { data: allRaces, error: racesErr } = await supabase
       .from('races')
-      .select('race_id, race_name, round, race_number, date, track_id, status')
+      .select('race_id, race_name, round, race_number, date, track_id, status, details')
       .eq('championship_id', championshipId);
     if (racesErr) return json({ ok: false, error: racesErr.message }, 400);
+
+    // Split-server championships: races.details.server says which server a race
+    // ran on. Untagged races (single server, or a joint final) have ''.
+    const serverOfRace: Record<string, string> = {};
+    (allRaces ?? []).forEach((r: any) => { serverOfRace[r.race_id] = String(r.details?.server || '').trim(); });
 
     const rounds = (allRaces ?? [])
       .slice()
@@ -419,15 +424,36 @@ Deno.serve(async (req: Request) => {
 
     const roundIdx: Record<string, number> = {};
     rounds.forEach((r: any, i: number) => { roundIdx[r.race_id] = i; });
-    const lastHeldRaceId = relevantResults.reduce((best: string | null, r: any) =>
-      (best === null || (roundIdx[r.race_id] ?? -1) > (roundIdx[best] ?? -1) ? r.race_id : best), null as string | null);
+    // Last held race of each server ('' when the championship is not split).
+    const lastHeld: Record<string, string> = {};
+    relevantResults.forEach((r: any) => {
+      const srv = serverOfRace[r.race_id] || '';
+      if (!lastHeld[srv] || (roundIdx[r.race_id] ?? -1) > (roundIdx[lastHeld[srv]] ?? -1)) lastHeld[srv] = r.race_id;
+    });
+
+    const keyOf = (r: any) =>
+      `${r.is_vsd_driver ? r.driver_id : (r.driver_name_external || 'UNKNOWN')}__${r.car_class || 'Unknown'}`;
+    // A driver belongs to the server where they ran most tagged races, so results
+    // from an untagged race (a joint final) stay in their own server's table.
+    const serverTally: Record<string, Record<string, number>> = {};
+    relevantResults.forEach((r: any) => {
+      const srv = serverOfRace[r.race_id];
+      if (!srv) return;
+      const tally = serverTally[keyOf(r)] || (serverTally[keyOf(r)] = {});
+      tally[srv] = (tally[srv] || 0) + 1;
+    });
+    const serverOfKey = (key: string): string =>
+      Object.entries(serverTally[key] || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || '';
 
     const aggregates: Record<string, any> = {};
     relevantResults.forEach((r: any) => {
       const isVsd = !!r.is_vsd_driver;
       const driverKey = isVsd ? r.driver_id : (r.driver_name_external || 'UNKNOWN');
-      const carClass = r.car_class || 'Unknown';
-      const aggKey = `${driverKey}__${carClass}`;
+      const aggKey = keyOf(r);
+      const server = serverOfKey(aggKey);
+      // One table per server and class. The label is also the car_class that
+      // points adjustments are matched against.
+      const carClass = server ? `${r.car_class || 'Unknown'} · Server ${server}` : (r.car_class || 'Unknown');
 
       if (!aggregates[aggKey]) {
         aggregates[aggKey] = {
@@ -435,6 +461,7 @@ Deno.serve(async (req: Request) => {
           driver_name_external: isVsd ? '' : r.driver_name_external,
           is_vsd: isVsd,
           car_class: carClass,
+          _server: server,
           total_points: 0, races_count: 0, wins: 0, seconds: 0, podiums: 0, best_finish: null, dnfs: 0, dns_count: 0,
           last_round_pos: null,
           // #448: gare non-DNS con relativi punti, per poter individuare
@@ -458,7 +485,7 @@ Deno.serve(async (req: Request) => {
         if (position === 2) agg.seconds++;
         if (position <= 3) agg.podiums++;
         if (agg.best_finish === null || position < agg.best_finish) agg.best_finish = position;
-        if (r.race_id === lastHeldRaceId) agg.last_round_pos = position;
+        if (r.race_id === lastHeld[serverOfRace[r.race_id] || '']) agg.last_round_pos = position;
       }
     });
 
@@ -478,8 +505,11 @@ Deno.serve(async (req: Request) => {
       // 27/10/2026: come SimGrid, un round saltato/DNS vale 0 ed è esso lo
       // scarto — se il pilota non ha corso tutti i round disputati, non si
       // toglie nulla (prima si scartava la peggiore tra le sole gare corse).
-      const heldRounds = new Set(relevantResults.map((r: any) => r.race_id)).size;
       Object.values(aggregates).forEach((agg: any) => {
+        // Only the races this driver could have run: their server's and the untagged ones.
+        const heldRounds = new Set(relevantResults
+          .filter((r: any) => !serverOfRace[r.race_id] || serverOfRace[r.race_id] === agg._server)
+          .map((r: any) => r.race_id)).size;
         if (agg._racePoints.length < 2) return;
         if (agg._racePoints.length < heldRounds) return;
         const worst = agg._racePoints.reduce((min: any, r: any) => (r.points < min.points ? r : min), agg._racePoints[0]);
@@ -501,7 +531,7 @@ Deno.serve(async (req: Request) => {
         agg.dropped_points = removed;
       });
     }
-    Object.values(aggregates).forEach((agg: any) => { delete agg._racePoints; });
+    Object.values(aggregates).forEach((agg: any) => { delete agg._racePoints; delete agg._server; });
 
     const classesMap: Record<string, any[]> = {};
     Object.values(aggregates).forEach((agg: any) => {
