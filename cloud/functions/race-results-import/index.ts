@@ -880,7 +880,11 @@ Deno.serve(async (req: Request) => {
         if (maxLaps > 0 && leaders.length > 0) winnerTimeMs = Math.min(...leaders.map((r: any) => Number(r.totalTime)));
       }
       const inferDnf = (r: any) => r.dnf === true || (
-        winnerTimeMs > 0 && r.dns !== true && Number(r.totalTime) > 0 && Number(r.totalTime) < winnerTimeMs
+        winnerTimeMs > 0 && r.dns !== true && (
+          // Started but never completed a lap: no race time to compare against.
+          (Number(r.totalLaps) || 0) === 0 ||
+          (Number(r.totalTime) > 0 && Number(r.totalTime) < winnerTimeMs)
+        )
       );
 
       groups.forEach((classGroup: any, classIdx: number) => {
