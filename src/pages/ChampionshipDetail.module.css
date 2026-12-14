@@ -159,6 +159,7 @@
 /* CLASS TABS */
 .classTabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-2);
   border-bottom: 1px solid var(--color-border);
 }
