@@ -179,8 +179,14 @@ Deno.serve(async (req: Request) => {
     const rawClass = split ? split[1] : className;
     const server = split ? split[2] : '';
 
-    const keyOf = (r: any) =>
-      `${r.is_vsd_driver ? r.driver_id : (r.driver_name_external || 'UNKNOWN')}__${r.car_class || 'Unknown'}`;
+    // Same identity rule as standings-by-championship: one person, one series.
+    const identOf = (r: any): string => r.driver_id || r.driver_name_external || 'UNKNOWN';
+    const latestOf: Record<string, any> = {};
+    relevant.forEach((r: any) => {
+      const prev = latestOf[identOf(r)];
+      if (!prev || raceIndexById[r.race_id] >= raceIndexById[prev.race_id]) latestOf[identOf(r)] = r;
+    });
+    const keyOf = (r: any) => `${identOf(r)}__${r.car_class || 'Unknown'}`;
     const serverTally: Record<string, Record<string, number>> = {};
     relevant.forEach((r: any) => {
       const srv = serverOfRace[r.race_id];
@@ -204,13 +210,14 @@ Deno.serve(async (req: Request) => {
 
     const byDriver: Record<string, any> = {};
     classResults.forEach((r: any) => {
-      const isVsd = !!r.is_vsd_driver;
-      const driverKey = isVsd ? r.driver_id : (r.driver_name_external || 'UNKNOWN');
+      const driverKey = identOf(r);
+      const latest = latestOf[driverKey];
+      const isVsd = !!latest.is_vsd_driver;
       if (!byDriver[driverKey]) {
         const driverInfo = isVsd ? driverMap[driverKey] : null;
         byDriver[driverKey] = {
           driver_id: isVsd ? (driverInfo?.driver_code || '') : '',
-          display_name: driverInfo ? driverInfo.display_name : (r.driver_name_external || driverKey),
+          display_name: driverInfo ? driverInfo.display_name : (latest.driver_name_external || driverKey),
           is_vsd: isVsd,
           pointsByRaceIndex: {} as Record<number, number>,
         };
@@ -233,17 +240,25 @@ Deno.serve(async (req: Request) => {
     // cumulative, so removing those points from the array keeps them correct.
     const shown = rounds.filter((r) => !server || !serverOfRace[r.race_id] || serverOfRace[r.race_id] === server);
 
+    // Merged view of a split championship (no server in the class name): the two
+    // servers' races of a round become one point, so R1 is not listed twice.
+    const isSplit = Object.values(serverOfRace).some(Boolean);
+    const columns: any[] = !isSplit || server ? shown : Object.values(shown.reduce((acc: Record<string, any>, r) => {
+      acc[r.round ? `${r.round}.${r.race_number}` : r.race_id] = r; // last race of the round wins
+      return acc;
+    }, {})).sort((a: any, b: any) => a.index - b.index);
+
     return json({
       ok: true,
       data: {
         championship,
         class_name: className,
-        rounds: shown.map((r) => ({
+        rounds: columns.map((r) => ({
           race_id: r.race_id,
           label: server && r.round ? `R${r.round}` : r.label,
           round: r.round, race_number: r.race_number, date: r.date,
         })),
-        series: series.map((s: any) => ({ ...s, points: shown.map((r) => s.points[r.index]) })),
+        series: series.map((s: any) => ({ ...s, points: columns.map((r) => s.points[r.index]) })),
       },
     });
   } catch (e) {
