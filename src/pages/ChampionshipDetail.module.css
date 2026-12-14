@@ -576,3 +576,29 @@ select.adjInput option { background-color: #0e1729; color: #fff; }
 /* DSQ campionato stile SimGrid (abbandono), 11/11/2026 */
 .dsqWrap { display: inline-flex; align-items: center; gap: 10px; }
 .dsqBadge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e0482c; color: #fff; font-size: 0.7em; font-weight: 700; letter-spacing: .04em; cursor: help; }
+
+/* SERVER VIEW SWITCH (split-server championships) */
+.viewSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.viewSwitch button {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-pill);
+  padding: var(--sp-2) var(--sp-4);
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.viewSwitch button.viewActive {
+  color: var(--vsd-cyan);
+  border-color: var(--vsd-cyan);
+}
+.viewNote {
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}

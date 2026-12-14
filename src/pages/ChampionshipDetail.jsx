@@ -16,7 +16,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import AdjMark from '../components/shared/AdjMark';
 import DsqMark from '../components/shared/DsqMark';
 import { findDsq } from '../utils/dsq';
-import { classLabel, defaultClass } from '../utils/standingsClasses';
+import { classLabel, defaultClass, categoryName, isServerSplit, mergeServerClasses } from '../utils/standingsClasses';
 import styles from './ChampionshipDetail.module.css';
 
 // Stato gara nella griglia Round (prima mostrava i valori grezzi del DB:
@@ -50,6 +50,8 @@ export default function ChampionshipDetail() {
   const { isStaff, driver: currentDriver } = useAuth();
 
   const [selectedClass, setSelectedClass] = useState(null);
+  // Split-server championships only: one table per server, or one per category.
+  const [unified, setUnified] = useState(false);
 
   const champMeta = data?.championship;
   usePageMeta(champMeta ? {
@@ -63,12 +65,21 @@ export default function ChampionshipDetail() {
     return m;
   }, [drivers]);
 
-  // The user's pick wins; otherwise the default depends on championship status.
+  const split = useMemo(() => isServerSplit(data?.classes), [data]);
+  const showUnified = split && unified;
+  const viewClasses = useMemo(
+    () => (showUnified ? mergeServerClasses(data?.classes) : data?.classes || []),
+    [data, showUnified],
+  );
+
+  // The user's pick wins (the category is kept when switching view); otherwise
+  // the default depends on championship status.
   const activeClass = useMemo(() => {
-    if (!data?.classes?.length) return null;
-    return data.classes.find(c => c.class_name === selectedClass)
-      || defaultClass(data.classes, data.championship?.status === 'completed');
-  }, [data, selectedClass]);
+    if (!viewClasses.length) return null;
+    return viewClasses.find(c => c.class_name === selectedClass)
+      || (selectedClass && viewClasses.find(c => categoryName(c.class_name) === categoryName(selectedClass)))
+      || defaultClass(viewClasses, data.championship?.status === 'completed');
+  }, [data, viewClasses, selectedClass]);
 
   // Variazione di posizione dopo l'ultimo round (▲▼), dai punti
   // cumulativi round per round della classe attiva.
@@ -109,7 +120,8 @@ export default function ChampionshipDetail() {
   const { championship, classes, rounds, points_configured } = data;
   // Disqualified/retired entries keep their table position (as on SimGrid),
   // but cannot be champion; neither can a driver with no points.
-  const champion = activeClass?.standings?.find(
+  // Titles are awarded per server, so the merged view names no champion.
+  const champion = !showUnified && activeClass?.standings?.find(
     (s) => s.total_points > 0 && !findDsq(championship, s),
   );
 
@@ -197,10 +209,19 @@ export default function ChampionshipDetail() {
             </div>
           )}
 
+          {/* SERVER VIEW SWITCH */}
+          {split && (
+            <div className={styles.viewSwitch} role="group" aria-label="Vista classifica">
+              <button type="button" aria-pressed={!unified} className={!unified ? styles.viewActive : ''} onClick={() => setUnified(false)}>Per server</button>
+              <button type="button" aria-pressed={unified} className={unified ? styles.viewActive : ''} onClick={() => setUnified(true)}>Classifica unica</button>
+              {showUnified && <span className={styles.viewNote}>Punti ottenuti su griglie separate (Server A e B)</span>}
+            </div>
+          )}
+
           {/* CLASS TABS */}
-          {classes.length > 1 && (
+          {viewClasses.length > 1 && (
             <div className={styles.classTabs}>
-              {classes.map(c => (
+              {viewClasses.map(c => (
                 <button
                   key={c.class_name}
                   onClick={() => setSelectedClass(c.class_name)}
@@ -216,7 +237,7 @@ export default function ChampionshipDetail() {
           {/* STANDINGS TABLE */}
           {activeClass && (
             <section className={styles.standingsSection}>
-              {classes.length === 1 && (
+              {viewClasses.length === 1 && (
                 <h2 className={styles.classHeading}>{classLabel(activeClass.class_name)}</h2>
               )}
               <div className={styles.tableWrap}>
@@ -225,6 +246,7 @@ export default function ChampionshipDetail() {
                     <tr>
                       <th className={styles.colPos}>#</th>
                       <th>Pilota</th>
+                      {showUnified && <th>Server</th>}
                       <th className={styles.num}>Punti</th>
                       <th className={styles.num}>Gare</th>
                       <th className={styles.num}>W</th>
@@ -257,6 +279,7 @@ export default function ChampionshipDetail() {
                               <DsqMark championship={championship} row={s} className={styles.dsqBadge} />
                             </span>
                           </td>
+                          {showUnified && <td>{s.server || '—'}</td>}
                           <td className={styles.num}>
                             <strong>{s.total_points}</strong>
                             <AdjMark adjustments={s.points_adjustments} className={styles.adjMark} />
