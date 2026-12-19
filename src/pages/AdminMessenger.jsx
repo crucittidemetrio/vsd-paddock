@@ -1,13 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useDrivers } from '../hooks/useRoster';
 import { useMessengerSend } from '../hooks/useDiscordMessenger';
+import { useAuth } from '../hooks/useAuth';
 import styles from './AdminMessenger.module.css';
 
+// VSD Lab (19/12/2026): 'annunci' is staff-only (server-side check too),
+// 'vsd_lab' is a Forum channel, so every message opens a new post with a title.
 const CHANNEL_OPTIONS = [
   { key: 'staff', label: '⛔ Staff-only' },
   { key: 'barsport', label: '🍻 Bar-sport' },
   { key: 'gestione_gare', label: '🏁 Gestione gare' },
+  { key: 'annunci', label: '📣 Annunci', staffOnly: true, allowEveryone: true },
+  { key: 'vsd_lab', label: '🧪 VSD Lab (Forum)', forum: true },
 ];
+const TITLE_MAX_LEN = 100;
 
 // Stessa palette di VSD_COLORS in apps-script/Notifications.js — le
 // chiavi devono coincidere esattamente (il backend risolve il colore
@@ -43,6 +49,15 @@ export default function AdminMessenger() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [confirmingAll, setConfirmingAll] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [title, setTitle] = useState('');
+  const [pingEveryone, setPingEveryone] = useState(false);
+  const [confirmingEveryone, setConfirmingEveryone] = useState(false);
+
+  const { isStaff } = useAuth();
+  const channelOptions = useMemo(() => CHANNEL_OPTIONS.filter(c => !c.staffOnly || isStaff), [isStaff]);
+  const channel = channelOptions.find(c => c.key === channelKey) || channelOptions[0];
+  const isForum = mode === 'channel' && !!channel?.forum;
+  const canPing = mode === 'channel' && !!channel?.allowEveryone;
 
   const driversQuery = useDrivers({ status: 'active' });
   const drivers = useMemo(
@@ -59,6 +74,7 @@ export default function AdminMessenger() {
 
   function resetAfterSend() {
     setConfirmingAll(false);
+    setConfirmingEveryone(false);
   }
 
   async function handleSend() {
@@ -69,13 +85,32 @@ export default function AdminMessenger() {
     }
 
     if (mode === 'channel') {
+      if (isForum && !title.trim()) {
+        setFeedback({ ok: false, message: 'Il Forum richiede un titolo per il post.' });
+        return;
+      }
+      const withEveryone = canPing && pingEveryone;
+      if (withEveryone && !confirmingEveryone) {
+        setConfirmingEveryone(true);
+        return;
+      }
       try {
-        await sendMutation.mutateAsync({ mode: 'channel', text: text.trim(), channel_key: channelKey, color: colorKey });
-        setFeedback({ ok: true, message: 'Messaggio pubblicato su ' + (CHANNEL_OPTIONS.find(c => c.key === channelKey)?.label || channelKey) + '.' });
+        await sendMutation.mutateAsync({
+          mode: 'channel',
+          text: text.trim(),
+          channel_key: channel.key,
+          color: colorKey,
+          ...(isForum ? { title: title.trim() } : {}),
+          ...(withEveryone ? { mention: 'everyone' } : {}),
+        });
+        setFeedback({ ok: true, message: (isForum ? 'Post creato in ' : 'Messaggio pubblicato su ') + channel.label + '.' });
         setText('');
+        setTitle('');
+        setPingEveryone(false);
       } catch (err) {
         setFeedback({ ok: false, message: err.message || 'Invio fallito.' });
       }
+      resetAfterSend();
       return;
     }
 
@@ -115,7 +150,9 @@ export default function AdminMessenger() {
 
   const sendLabel = mode === 'dm' && target === 'all'
     ? (confirmingAll ? `Conferma invio a ${linkedDrivers.length} piloti` : 'Invia a tutti i piloti attivi')
-    : 'Invia messaggio';
+    : canPing && pingEveryone
+      ? (confirmingEveryone ? 'Conferma: notifica a tutto il server' : 'Invia con @everyone')
+      : isForum ? 'Crea post nel Forum' : 'Invia messaggio';
 
   return (
     <div className={styles.container}>
@@ -146,6 +183,21 @@ export default function AdminMessenger() {
       </div>
 
       <div className={styles.formCard}>
+        {isForum && (
+          <div className={styles.formGroup}>
+            <label className={styles.formLabel} htmlFor="messenger-title">Titolo del post</label>
+            <input
+              id="messenger-title"
+              type="text"
+              className={styles.select}
+              value={title}
+              onChange={e => setTitle(e.target.value.slice(0, TITLE_MAX_LEN))}
+              placeholder="Es. Come pianifico gli stint con l'AI"
+            />
+            <div className={styles.charCount}>{title.length} / {TITLE_MAX_LEN}</div>
+          </div>
+        )}
+
         <div className={styles.formGroup}>
           <label className={styles.formLabel} htmlFor="messenger-text">Testo del messaggio</label>
           <textarea
@@ -165,13 +217,27 @@ export default function AdminMessenger() {
             <select
               id="messenger-channel"
               className={styles.select}
-              value={channelKey}
-              onChange={e => setChannelKey(e.target.value)}
+              value={channel?.key}
+              onChange={e => { setChannelKey(e.target.value); setConfirmingEveryone(false); setFeedback(null); }}
             >
-              {CHANNEL_OPTIONS.map(c => (
+              {channelOptions.map(c => (
                 <option key={c.key} value={c.key}>{c.label}</option>
               ))}
             </select>
+          </div>
+        )}
+
+        {canPing && (
+          <div className={styles.formGroup}>
+            <label className={styles.driverRow}>
+              <input
+                type="checkbox"
+                checked={pingEveryone}
+                onChange={e => { setPingEveryone(e.target.checked); setConfirmingEveryone(false); }}
+              />
+              <span>Notifica tutti con @everyone</span>
+            </label>
+            <p className={styles.formNote}>Raggiunge ogni membro del server: usalo solo per annunci importanti.</p>
           </div>
         )}
 
@@ -259,8 +325,8 @@ export default function AdminMessenger() {
           {sendMutation.isPending ? 'Invio…' : sendLabel}
         </button>
 
-        {confirmingAll && !sendMutation.isPending && (
-          <button type="button" className={styles.cancelBtn} onClick={() => setConfirmingAll(false)}>
+        {(confirmingAll || confirmingEveryone) && !sendMutation.isPending && (
+          <button type="button" className={styles.cancelBtn} onClick={resetAfterSend}>
             Annulla
           </button>
         )}
