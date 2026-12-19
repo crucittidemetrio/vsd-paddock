@@ -3,6 +3,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useAdminUpdateDriver, useAdminDeleteDriver } from '../../hooks/useRoster';
 import { useBlobUpload } from '../../hooks/useBlobUpload';
 import { ROLES, DRIVER_STATUS } from '../../utils/constants';
+import { getSupabaseClient } from '../../api/supabaseClient';
 import './AdminDriverPanel.css';
 
 /**
@@ -64,6 +65,9 @@ export default function AdminDriverPanel({ driver }) {
   const [role, setRole] = useState(driver?.role || ROLES.DRIVER);
   const [avatarUrl, setAvatarUrl] = useState(driver?.avatar_url || null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exitDate, setExitDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [markRit, setMarkRit] = useState(true);
+  const [ritInfo, setRitInfo] = useState(null);
   const avatarInputRef = useRef(null);
 
   const { mutate: save, isPending, error, isSuccess } = useAdminUpdateDriver();
@@ -100,11 +104,23 @@ export default function AdminDriverPanel({ driver }) {
     const payload = {
       driver_id: driver.driver_id,
       status,
-      removed_at: isExVsd ? (driver?.removed_at || new Date().toISOString()) : null,
+      removed_at: isExVsd ? (driver?.removed_at || new Date(exitDate + 'T23:59:00').toISOString()) : null,
     };
     if (isAdmin && role !== driver?.role) payload.role = role;
     if (avatarUrl !== (driver?.avatar_url || null)) payload.avatar_url = avatarUrl;
-    save(payload, { onSuccess: () => setOpen(false) });
+    const leaving = isExVsd && !(driver?.is_ex_vsd || driver?.removed_at);
+    save(payload, {
+      onSuccess: async () => {
+        // Uscita dal team (19/12/2026): stato, permessi, candidature e
+        // risultati successivi li sistema il database; qui, se richiesto,
+        // il ritiro (RIT) nei campionati in corso.
+        if (leaving && markRit) {
+          const { data, error: e } = await getSupabaseClient().rpc('driver_mark_rit_active', { p_driver_code: driver.driver_id, p_reason: 'Ha lasciato il team' });
+          setRitInfo(e ? 'RIT non applicato: ' + e.message : `Segnato RIT in ${data || 0} campionati in corso.`);
+        }
+        setOpen(false);
+      },
+    });
   }
 
   function handleDelete() {
@@ -121,6 +137,7 @@ export default function AdminDriverPanel({ driver }) {
           🛠 Gestione roster (staff)
         </button>
         {isSuccess && <span className="adp-success">✓ Aggiornato</span>}
+        {ritInfo && <span className="adp-success"> {ritInfo}</span>}
       </div>
     );
   }
@@ -193,6 +210,18 @@ export default function AdminDriverPanel({ driver }) {
             Ex VSD (pilota rimosso dal team)
           </label>
         </div>
+
+        {isExVsd && !(driver?.is_ex_vsd || driver?.removed_at) && (
+          <div className="adp-field">
+            <label className="adp-label" htmlFor="adp-exit">Data di uscita</label>
+            <input id="adp-exit" type="date" className="adp-select" value={exitDate} onChange={e => setExitDate(e.target.value)} />
+            <label className="adp-checkbox-label">
+              <input type="checkbox" checked={markRit} onChange={e => setMarkRit(e.target.checked)} />
+              Segna "ritirato" (RIT) nei campionati in corso
+            </label>
+            <p className="adp-hint">In automatico: stato inattivo, niente messaggi Discord, candidature ritirate, risultati dopo questa data non più del team.</p>
+          </div>
+        )}
 
         {isAdmin && (
           <div className="adp-field">

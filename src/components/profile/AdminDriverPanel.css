@@ -287,3 +287,5 @@
   opacity: 0.6;
   cursor: default;
 }
+
+.adp-hint { font-size: .78rem; color: var(--color-text-muted); margin: 6px 0 0; }
