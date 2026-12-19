@@ -53,6 +53,7 @@ const P = {
   next: <><circle cx="12" cy="12" r="9" /><path d="m10 8 4.5 4-4.5 4" /></>,
   lock: <><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /><circle cx="12" cy="15.5" r="1.3" fill="currentColor" /></>,
   menu: <path d="M4 6.5h16M4 12h16M4 17.5h16" />,
+  pulse: <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />,
 };
 
 const BY_ROUTE = {
@@ -106,6 +107,7 @@ const BY_ROUTE = {
   '/admin/audit-log': 'log',
   '/admin/treasury': 'euro',
   '/admin/usage': 'chart',
+  '/admin/health': 'pulse',
 };
 
 /** Icona per una voce di menu. `name` forza un'icona; altrimenti si usa `to`. */
