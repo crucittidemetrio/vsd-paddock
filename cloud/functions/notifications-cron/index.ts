@@ -1006,6 +1006,62 @@ async function runRaceBriefingCheck() {
   return { ok: true, sent };
 }
 
+// ── Automazioni Discord (19/12/2026) ────────────────────────────────────
+// Una volta al giorno: ruoli pilota sincronizzati dal Paddock, gare come
+// eventi del server, post nel forum per i campionati in evidenza, chiusura
+// delle discussioni ferme da 30 giorni. Il lavoro su Discord lo fa il relay
+// Vercel /api/discord-automations (lì vive il bot token).
+const SIM_ROLE: Record<string, string> = { LMU: 'Pilota VSD LMU', IRC: 'Pilota VSD IRC', ACE: 'Pilota VSD ACE' };
+async function runDiscordAutomations() {
+  const relay = Deno.env.get('DISCORD_RELAY_URL');
+  const secret = Deno.env.get('DISCORD_RELAY_SECRET');
+  if (!relay || !secret) return { ok: false, error: 'DISCORD_RELAY_URL/DISCORD_RELAY_SECRET mancanti' };
+  const url = new URL(relay).origin + '/api/discord-automations';
+  const supa = db();
+  const { data: drivers } = await supa.from('drivers')
+    .select('discord_id, preferred_sims, status, removed_at, is_system_account, role').not('discord_id', 'is', null);
+  const members = (drivers ?? []).filter((d: any) => !d.is_system_account).map((d: any) => {
+    const all = Object.values(SIM_ROLE);
+    if (d.removed_at) return { discord_id: String(d.discord_id), add: [], remove: all };
+    const sims = (Array.isArray(d.preferred_sims) ? d.preferred_sims : String(d.preferred_sims || '').split(/[,;\s]+/))
+      .map((x: string) => String(x).toUpperCase().replace('IRACING', 'IRC')).filter((x: string) => SIM_ROLE[x]);
+    return { discord_id: String(d.discord_id), add: (sims.length ? sims : ['LMU']).map((x: string) => SIM_ROLE[x]), remove: [] };
+  });
+
+  const now = Date.now();
+  const { data: races } = await supa.from('races').select('race_id, race_name, sim, track_id, date, duration_minutes, status, championship_id')
+    .eq('status', 'scheduled').gte('date', new Date(now).toISOString()).lte('date', new Date(now + 60 * 86400000).toISOString());
+  const trackIds = [...new Set((races ?? []).map((r: any) => r.track_id).filter(Boolean))];
+  const { data: tracks } = trackIds.length ? await supa.from('tracks').select('track_id, track_name').in('track_id', trackIds) : { data: [] };
+  const tName = new Map((tracks ?? []).map((t: any) => [t.track_id, t.track_name]));
+  const events = (races ?? []).map((r: any) => ({
+    key: r.race_id,
+    name: `🏁 ${r.race_name || r.race_id}`,
+    start: r.date,
+    end: new Date(new Date(r.date).getTime() + (Number(r.duration_minutes) || 120) * 60000).toISOString(),
+    description: [r.sim, tName.get(r.track_id)].filter(Boolean).join(' · ') + `\nConferma la presenza: ${PADDOCK_URL}/race/${r.race_id}`,
+    location: `${PADDOCK_URL}/race/${r.race_id}`,
+  }));
+
+  const forum: any[] = [];
+  const { data: champs } = await supa.from('championships').select('id, name, sim, season, start_date, end_date, page_content').eq('featured', true).neq('status', 'completed');
+  for (const c of champs ?? []) {
+    const key = `discord_forum_champ_${c.id}`;
+    if (await alreadyNotified(supa, key, null)) continue;
+    const intro = String(c.page_content || '').replace(/^#+\s*/gm, '').slice(0, 1200);
+    forum.push({ channel: 'forum campionati', title: `🏆 ${c.name}`,
+      content: `**${c.name}**${c.sim ? ` · ${c.sim}` : ''}${c.season ? ` · ${c.season}` : ''}\n\n${intro}\n\n📊 Classifica e calendario: ${PADDOCK_URL}/championships/${c.id}\n\nUsate questo post per domande, prequalifiche e risultati.` });
+  }
+
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-discord-relay-secret': secret },
+    body: JSON.stringify({ members, events, forum, archiveStaleDays: 30 }),
+  });
+  const res = await r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status }));
+  return { ok: !!res.ok, sent: { members: members.length, events: events.length, forum: forum.length }, result: res };
+}
+
 const CHECKS: Record<string, () => Promise<unknown>> = {
   birthday: runBirthdayCheck,
   weeklyDigest: runWeeklyDigest,
@@ -1015,6 +1071,7 @@ const CHECKS: Record<string, () => Promise<unknown>> = {
   stintNotifications: runStintNotificationsCheck,
   upcomingRacePush: runUpcomingRacePushCheck,
   raceBriefing: runRaceBriefingCheck,
+  discordAutomations: runDiscordAutomations,
   teamSessionReminder: runTeamSessionReminderCheck,
   rosterActivity: runRosterActivity,
   resultsMissing: runResultsMissingCheck,
