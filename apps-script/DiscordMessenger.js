@@ -24,6 +24,17 @@
 //   DISCORD_WEBHOOK_BARSPORT_URL    — già esistente (Notifications.js)
 //   DISCORD_WEBHOOK_GESTIONE_GARE_URL — nuovo, webhook dedicato canale
 //                                       #gestione-gare
+//   DISCORD_WEBHOOK_URL             — già esistente: webhook pubblico
+//                                     annunci team (postToDiscord_)
+//   DISCORD_WEBHOOK_VSD_LAB_URL     — nuovo (19/12/2026): webhook del
+//                                     Forum #idee-e-strumenti-ai (VSD Lab)
+//
+// VSD Lab (19/12/2026): due destinazioni in più.
+//   - 'annunci': canale annunci pubblico, solo staff/admin (chi ha solo
+//     can_message non può parlare a tutto il server). Facoltativo
+//     @everyone, sempre e solo su richiesta esplicita.
+//   - 'vsd_lab': Forum. Un webhook su un canale Forum crea un nuovo post
+//     e richiede un titolo (thread_name), obbligatorio anche qui.
 //
 // Permessi: ctx.isStaff OPPURE ctx.canMessage. Il TP ha inizialmente
 // promosso i responsabili sezione a role='staff', ma questo sblocca
@@ -47,12 +58,24 @@ const CHANNEL_WEBHOOK_PROPS = {
   staff: 'DISCORD_WEBHOOK_ADMIN_URL',
   barsport: 'DISCORD_WEBHOOK_BARSPORT_URL',
   gestione_gare: 'DISCORD_WEBHOOK_GESTIONE_GARE_URL',
+  annunci: 'DISCORD_WEBHOOK_URL',
+  vsd_lab: 'DISCORD_WEBHOOK_VSD_LAB_URL',
 };
+
+// Destinations reserved to staff/admin, even for can_message users.
+const STAFF_ONLY_CHANNELS = { annunci: true };
+// Forum channels: the webhook opens a new post, so a title is required.
+const FORUM_CHANNELS = { vsd_lab: true };
+// Only these channels may ping @everyone (staff only, explicit opt-in).
+const EVERYONE_MENTION_CHANNELS = { annunci: true };
+const FORUM_TITLE_MAX_LEN = 100; // Discord thread name limit
 
 const CHANNEL_LABELS = {
   staff: '⛔ Staff-only',
   barsport: '🍻 Bar-sport',
   gestione_gare: '🏁 Gestione gare',
+  annunci: '📣 Annunci',
+  vsd_lab: '🧪 VSD Lab (Forum)',
 };
 
 /**
@@ -63,7 +86,9 @@ const CHANNEL_LABELS = {
  * @param {Object} payload
  *   - mode: 'channel' | 'dm'
  *   - text: string (obbligatorio, troncato a MESSENGER_TEXT_MAX_LEN)
- *   - channel_key?: 'staff' | 'barsport' | 'gestione_gare' (mode='channel')
+ *   - channel_key?: 'staff' | 'barsport' | 'gestione_gare' | 'annunci' | 'vsd_lab' (mode='channel')
+ *   - title?: string (obbligatorio se channel_key è un Forum, max 100)
+ *   - mention?: 'everyone' (solo 'annunci', solo staff)
  *   - color?: chiave di VSD_COLORS (Notifications.js), default 'cyan'
  *   - target?: 'single' | 'few' | 'all' (mode='dm', default 'few')
  *   - driver_ids?: string[] (mode='dm', target 'single'/'few')
@@ -95,6 +120,18 @@ function messengerSendChannel_(payload, text, color, senderName, ctx) {
   const channelKey = String(payload.channel_key || '').trim();
   const propName = CHANNEL_WEBHOOK_PROPS[channelKey];
   if (!propName) return fail('channel_key non valido: ' + channelKey);
+  if (STAFF_ONLY_CHANNELS[channelKey] && !ctx.isStaff) {
+    return fail('Il canale ' + CHANNEL_LABELS[channelKey] + ' è riservato a staff e admin');
+  }
+
+  const isForum = !!FORUM_CHANNELS[channelKey];
+  const title = String(payload.title || '').trim().slice(0, FORUM_TITLE_MAX_LEN);
+  if (isForum && !title) return fail('Titolo del post obbligatorio per il Forum');
+
+  const wantsEveryone = payload.mention === 'everyone';
+  if (wantsEveryone && (!EVERYONE_MENTION_CHANNELS[channelKey] || !ctx.isStaff)) {
+    return fail('@everyone consentito solo nel canale Annunci e solo allo staff');
+  }
 
   const embed = {
     author: { name: 'VSD Paddock' },
@@ -104,11 +141,22 @@ function messengerSendChannel_(payload, text, color, senderName, ctx) {
     footer: { text: 'Inviato da ' + senderName },
   };
 
-  const result = postToDiscordWebhook_({ embeds: [embed] }, propName);
+  const message = {
+    username: 'VSD Paddock',
+    embeds: [embed],
+    // Mentions inside the embed never ping; content pings only when asked.
+    allowed_mentions: { parse: wantsEveryone ? ['everyone'] : [] },
+  };
+  if (wantsEveryone) message.content = '@everyone';
+  if (isForum) message.thread_name = title;
+
+  const result = postToDiscordWebhook_(message, propName);
   if (!result.ok) return fail('Invio fallito: ' + result.error);
 
   logAudit_(ctx, 'messenger.send', channelKey,
-    'Messaggio postato su ' + (CHANNEL_LABELS[channelKey] || channelKey) + ': "' + text.slice(0, 80) + (text.length > 80 ? '…' : '') + '"',
+    'Messaggio postato su ' + (CHANNEL_LABELS[channelKey] || channelKey) +
+      (isForum ? ' (post "' + title + '")' : '') + (wantsEveryone ? ' con @everyone' : '') +
+      ': "' + text.slice(0, 80) + (text.length > 80 ? '…' : '') + '"',
     null);
 
   return ok({ mode: 'channel', channel_key: channelKey });
