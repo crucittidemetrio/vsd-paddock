@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../api/client';
 import { useImportRaceResults } from '../hooks/useImportRaceResults';
+import { getSupabaseClient } from '../api/supabaseClient';
+import { isAceNative, convertAceNative, hasNoPoints, applyPointsRules } from '../utils/resultsConverters';
 import styles from './AdminImportResults.module.css';
 
 // Sessioni iRacing che importiamo (Wave 9.12, A1)
@@ -17,6 +19,7 @@ const IRACING_IMPORTABLE_SESSIONS = ['QUALIFY', 'HEAT 1', 'FEATURE'];
 function detectFormat(data) {
   if (!data) return null;
   if (Array.isArray(data) && data.length > 0 && data[0].carClass) return 'lmu';
+  if (isAceNative(data)) return 'ace';
   if (data.type === 'event_result' && data.data && Array.isArray(data.data.session_results)) {
     return 'iracing';
   }
@@ -28,6 +31,7 @@ export default function AdminImportResults() {
   const [selectedRaceId, setSelectedRaceId] = useState('');
   const [jsonText, setJsonText] = useState('');
   const [importResult, setImportResult] = useState(null);
+  const [fileName, setFileName] = useState('');
 
   const racesQuery = useQuery({
     queryKey: ['races', { status: 'all' }],
@@ -36,6 +40,34 @@ export default function AdminImportResults() {
   });
 
   const importMutation = useImportRaceResults();
+
+  const selectedRace = useMemo(() => {
+    if (!selectedRaceId || !racesQuery.data) return null;
+    return racesQuery.data.find((r) => r.race_id === selectedRaceId);
+  }, [selectedRaceId, racesQuery.data]);
+
+  // Regolamento punti del campionato della gara scelta (pannello Regole e
+  // penalità): serve quando il file non contiene i punti (es. server ACE).
+  const champId = selectedRace?.championship_id || null;
+  const rulesQuery = useQuery({
+    queryKey: ['championshipRules', champId],
+    enabled: !!champId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await getSupabaseClient().rpc('championship_rules_get', { p_id: champId });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const pointsRules = rulesQuery.data?.points_rules || null;
+
+  async function handleFile(e) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setFileName(f.name);
+    setJsonText(await f.text());
+    e.target.value = '';
+  }
 
   const preview = useMemo(() => {
     if (!jsonText.trim()) return null;
@@ -47,7 +79,14 @@ export default function AdminImportResults() {
       return { error: 'JSON non parsabile: ' + e.message };
     }
 
-    const format = detectFormat(parsed);
+    let format = detectFormat(parsed);
+    const notes = [];
+    if (format === 'ace') {
+      const conv = convertAceNative(parsed);
+      parsed = conv.data;
+      format = 'lmu';
+      notes.push(`Convertito dal formato server Assetto Corsa EVO${conv.info.track ? ' · ' + conv.info.track : ''}`);
+    }
     if (!format) {
       return {
         error:
@@ -67,8 +106,18 @@ export default function AdminImportResults() {
         count: (g.result || []).length,
       }));
       const totalDrivers = classes.reduce((sum, c) => sum + c.count, 0);
+      if (sessionType === 'race' && hasNoPoints(parsed)) {
+        if (pointsRules) {
+          const r = applyPointsRules(parsed, pointsRules);
+          if (r.applied) { parsed = r.data; notes.push('Punti calcolati dal regolamento del campionato'); }
+        } else if (champId) {
+          notes.push('Il file non contiene punti e il campionato non ha una tabella punti: imposta "Regole e penalità" in Admin › Campionati.');
+        }
+      }
       return {
         ok: true,
+        notes,
+        finalJson: JSON.stringify(parsed),
         format: 'lmu',
         sessionType,
         classes,
@@ -115,12 +164,7 @@ export default function AdminImportResults() {
       totalDrivers,
       skippedCount: sessions.length - importableSessions.length,
     };
-  }, [jsonText]);
-
-  const selectedRace = useMemo(() => {
-    if (!selectedRaceId || !racesQuery.data) return null;
-    return racesQuery.data.find((r) => r.race_id === selectedRaceId);
-  }, [selectedRaceId, racesQuery.data]);
+  }, [jsonText, pointsRules, champId]);
 
   const canSubmit = selectedRaceId && preview?.ok && !importMutation.isPending;
 
@@ -128,7 +172,7 @@ export default function AdminImportResults() {
     if (!canSubmit) return;
     setImportResult(null);
     importMutation.mutate(
-      { race_id: selectedRaceId, json_data: jsonText },
+      { race_id: selectedRaceId, json_data: preview.finalJson || jsonText },
       {
         onSuccess: (stats) => setImportResult({ ok: true, stats }),
         onError: (err) => setImportResult({ ok: false, error: err.message }),
@@ -139,6 +183,7 @@ export default function AdminImportResults() {
   function handleReset() {
     setSelectedRaceId('');
     setJsonText('');
+    setFileName('');
     setImportResult(null);
   }
 
@@ -189,7 +234,12 @@ export default function AdminImportResults() {
 
       {/* Step 2: JSON */}
       <section className={styles.section}>
-        <label className={styles.sectionLabel}>2. JSON risultati</label>
+        <label className={styles.sectionLabel}>2. File risultati</label>
+        <p>
+          <input type="file" accept=".json,application/json" onChange={handleFile} />
+          {fileName && <span className={styles.detected}> {fileName}</span>}
+        </p>
+        <p className={styles.loadingText}>Oppure incolla il JSON qui sotto. Formati: LMU, server Assetto Corsa EVO, iRacing.</p>
         <textarea
           className={styles.textarea}
           rows={12}
@@ -208,6 +258,7 @@ export default function AdminImportResults() {
           ) : preview.format === 'lmu' ? (
             <div className={styles.previewBody}>
               <p className={styles.previewOk}>✓ Formato LMU riconosciuto</p>
+              {(preview.notes || []).map((n, i) => <p key={i} className={styles.detected}>• {n}</p>)}
               <p>
                 Sessione rilevata:{' '}
                 <span className={styles.detected}>{preview.sessionType}</span>
