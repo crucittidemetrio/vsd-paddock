@@ -7,6 +7,15 @@
   --vsd-bg: #060d1f;
   --vsd-bg-elevated: #0d1730;
   --vsd-bg-hover: #142244;
+  /* Alias usati da alcune pagine (Import Standings, Posters, Stint, Calendario,
+     Campionati, Dettaglio gara) ma mai definiti: senza, campi e bordi
+     risultavano invisibili (19/12/2026). */
+  --vsd-text: var(--color-text);
+  --vsd-text-muted: var(--color-text-muted);
+  --vsd-text-dim: var(--color-text-dim);
+  --vsd-border: var(--color-border);
+  --vsd-surface: var(--vsd-bg-elevated);
+  --vsd-dark: var(--vsd-bg);
   --vsd-cyan: #00d4ff;
   --vsd-blue: #3b8bff;
   --vsd-orange: #f5a623;
