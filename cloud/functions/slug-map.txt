@@ -1,0 +1,2 @@
+# cartella-in-cloud/functions  slug-su-Supabase (solo dove differiscono)
+social-manager endurance-auditions-get

@@ -54,10 +54,12 @@ jobs:
           mkdir -p supabase/functions
           for fn in ${{ steps.list.outputs.fns }}; do
             [ -f "cloud/functions/$fn/index.ts" ] || { echo "salto $fn (nessun index.ts)"; continue; }
-            rm -rf "supabase/functions/$fn"; cp -r "cloud/functions/$fn" "supabase/functions/$fn"
+            # cartella -> slug su Supabase (es. social-manager vive sotto endurance-auditions-get, limite 100 funzioni)
+            SLUG=$(awk -v f="$fn" '$1==f{print $2}' cloud/functions/slug-map.txt 2>/dev/null); SLUG=${SLUG:-$fn}
+            rm -rf "supabase/functions/$SLUG"; cp -r "cloud/functions/$fn" "supabase/functions/$SLUG"
             FLAG=""
-            grep -qx "$fn" cloud/functions/no-verify-jwt.txt && FLAG="--no-verify-jwt"
-            echo "::group::$fn $FLAG"
-            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $FLAG --yes
+            grep -qx "$SLUG" cloud/functions/no-verify-jwt.txt && FLAG="--no-verify-jwt"
+            echo "::group::$fn -> $SLUG $FLAG"
+            supabase functions deploy "$SLUG" --project-ref "$PROJECT_REF" $FLAG --yes
             echo "::endgroup::"
           done
