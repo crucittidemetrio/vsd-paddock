@@ -943,6 +943,69 @@ async function runGarage61Sync() {
   return { ok: true, teams: out };
 }
 
+// ── Briefing pre-gara (19/12/2026) ──────────────────────────────────────
+// Tra 23 e 25 ore prima di una gara programmata: card su Discord con orario,
+// pista, formato, meteo, chi ha confermato, equipaggi e best lap del team
+// su quella pista. Una sola volta per gara (notification_dedup).
+async function runRaceBriefingCheck() {
+  const supa = db();
+  const now = Date.now();
+  const from = new Date(now + 23 * 3600000), to = new Date(now + 25 * 3600000);
+  const { data: races } = await supa.from('races')
+    .select('race_id, team_id, race_name, sim, track_id, car_id, date, duration_minutes, format, weather, broadcast_url, championship_id, status')
+    .eq('status', 'scheduled').gte('date', from.toISOString()).lte('date', to.toISOString());
+  if (!races?.length) return { ok: true, skipped: true };
+  let sent = 0;
+  for (const race of races) {
+    const key = `race_briefing_${race.race_id}`;
+    if (await alreadyNotified(supa, key, 7 * 24 * 3600)) continue;
+    const [{ data: track }, { data: rsvps }, { data: crews }, { data: laps }, { data: champ }] = await Promise.all([
+      race.track_id ? supa.from('tracks').select('track_name').eq('track_id', race.track_id).maybeSingle() : Promise.resolve({ data: null }),
+      supa.from('race_rsvps').select('status, drivers(display_name)').eq('race_id', race.race_id),
+      supa.from('race_crews').select('car_number, drivers(display_name)').eq('race_id', race.race_id),
+      race.track_id ? supa.from('best_laps').select('lap_time_ms, lap_time_display, drivers(display_name, removed_at, status)')
+        .eq('team_id', race.team_id).eq('track_id', race.track_id).not('verified_by', 'is', null).order('lap_time_ms', { ascending: true }).limit(20)
+        : Promise.resolve({ data: [] }),
+      race.championship_id ? supa.from('championships').select('name').eq('id', race.championship_id).maybeSingle() : Promise.resolve({ data: null }),
+    ]);
+    const when = new Date(race.date);
+    const ora = when.toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const yes = (rsvps ?? []).filter((r: any) => r.status === 'confirmed').map((r: any) => r.drivers?.display_name).filter(Boolean);
+    const maybe = (rsvps ?? []).filter((r: any) => r.status === 'maybe' || r.status === 'tentative').map((r: any) => r.drivers?.display_name).filter(Boolean);
+    const crewMap = new Map<string, string[]>();
+    (crews ?? []).forEach((c: any) => { const k = String(c.car_number || '—'); crewMap.set(k, [...(crewMap.get(k) || []), c.drivers?.display_name].filter(Boolean)); });
+    const seen = new Set<string>();
+    const best = (laps ?? []).filter((l: any) => l.drivers && !l.drivers.removed_at && String(l.drivers.status).toLowerCase() === 'active')
+      .filter((l: any) => { const n = l.drivers.display_name; if (seen.has(n)) return false; seen.add(n); return true; }).slice(0, 3);
+    const fields: any[] = [
+      { name: '🕒 Quando', value: ora, inline: false },
+      { name: '📍 Pista', value: track?.track_name || race.track_id || '—', inline: true },
+      { name: '🎮 Sim', value: race.sim || '—', inline: true },
+    ];
+    if (race.duration_minutes || race.format) fields.push({ name: '⏱️ Formato', value: [race.format, race.duration_minutes ? `${race.duration_minutes} min` : null].filter(Boolean).join(' · '), inline: true });
+    if (race.weather) fields.push({ name: '🌦️ Meteo', value: String(race.weather).slice(0, 200), inline: true });
+    if (crewMap.size) fields.push({ name: '👥 Equipaggi', value: [...crewMap].map(([n, d]) => `#${n}: ${d.join(', ')}`).join('\n').slice(0, 1000), inline: false });
+    fields.push({ name: `✅ Confermati (${yes.length})`, value: yes.join(', ').slice(0, 1000) || 'Nessuno ancora: conferma sul Paddock!', inline: false });
+    if (maybe.length) fields.push({ name: '❔ Forse', value: maybe.join(', ').slice(0, 1000), inline: false });
+    if (best.length) fields.push({ name: '🏆 Best lap del team qui', value: best.map((l: any, i: number) => `${['🥇', '🥈', '🥉'][i]} ${l.drivers.display_name} — ${l.lap_time_display || msToLapDisplay(l.lap_time_ms)}`).join('\n'), inline: false });
+    if (race.broadcast_url) fields.push({ name: '📺 Diretta', value: race.broadcast_url, inline: false });
+    await postPublic({
+      embeds: [{
+        author: { name: 'VSD Paddock · Briefing pre-gara' },
+        title: `🏁 Domani: ${race.race_name || race.race_id}`,
+        description: champ?.name ? `**${champ.name}**` : undefined,
+        url: `${PADDOCK_URL}/race/${race.race_id}`,
+        color: VSD_COLORS.cyan,
+        fields,
+        footer: { text: 'Conferma la presenza e controlla il setup sul Paddock' },
+        timestamp: new Date().toISOString(),
+      }],
+    });
+    sent++;
+  }
+  return { ok: true, sent };
+}
+
 const CHECKS: Record<string, () => Promise<unknown>> = {
   birthday: runBirthdayCheck,
   weeklyDigest: runWeeklyDigest,
@@ -951,6 +1014,7 @@ const CHECKS: Record<string, () => Promise<unknown>> = {
   skillIndexSnapshot: runSkillIndexSnapshot,
   stintNotifications: runStintNotificationsCheck,
   upcomingRacePush: runUpcomingRacePushCheck,
+  raceBriefing: runRaceBriefingCheck,
   teamSessionReminder: runTeamSessionReminderCheck,
   rosterActivity: runRosterActivity,
   resultsMissing: runResultsMissingCheck,
