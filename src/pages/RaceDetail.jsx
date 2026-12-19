@@ -25,6 +25,7 @@ import IncidentReportSection from '../components/shared/IncidentReportSection';
 import TrackKerbBackdrop from '../components/shared/TrackKerbBackdrop';
 import './Page.css';
 import './RaceDetail.css';
+import MyRaceReport from '../components/race/MyRaceReport';
 import RequireTier from '../components/auth/RequireTier';
 import LoginPrompt from '../components/auth/LoginPrompt';
 
@@ -562,6 +563,9 @@ export default function RaceDetail() {
       <RaceRecap raceId={raceId} drivers={drivers} />
 
       {/* Risultati Ufficiali — appare solo se ci sono righe in RaceResults */}
+      {/* Rapporto personale del pilota (solo se ha corso questa gara) */}
+      <MyRaceReport raceId={raceId} />
+
       <RaceResultsSection raceId={raceId} drivers={drivers} />
 
       {/* Equipaggi — solo se la gara ha più vetture VSD (es. 8h Daytona).
