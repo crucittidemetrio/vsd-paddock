@@ -14,6 +14,9 @@ function DriverSelect({ value, onChange, drivers, classes }) {
   return (
     <select className={styles.input} value={value} onChange={e => onChange(e.target.value)}>
       <option value="">— pilota —</option>
+      {value && !drivers.some(d => keyOf(d.driver_key, d.car_class) === value) && (
+        <option value={value}>{value.split('||')[0]} · senza risultati ({value.split('||')[1] || 'classe ?'})</option>
+      )}
       {classes.map(cls => (
         <optgroup key={cls} label={cls}>
           {drivers.filter(d => d.car_class === cls).map(d => (
