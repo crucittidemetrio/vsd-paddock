@@ -58,6 +58,6 @@ jobs:
             FLAG=""
             grep -qx "$fn" cloud/functions/no-verify-jwt.txt && FLAG="--no-verify-jwt"
             echo "::group::$fn $FLAG"
-            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $FLAG
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" $FLAG --yes
             echo "::endgroup::"
           done
