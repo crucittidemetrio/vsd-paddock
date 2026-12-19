@@ -9,11 +9,13 @@
 // Secrets richiesti (da configurare separatamente):
 // DISCORD_WEBHOOK_ADMIN_URL, DISCORD_WEBHOOK_BARSPORT_URL,
 // DISCORD_WEBHOOK_GESTIONE_GARE_URL, DISCORD_RELAY_URL, DISCORD_RELAY_SECRET
-// DISCORD_WEBHOOK_URL (19/12/2026, solo per channel_key 'annunci')
+// DISCORD_WEBHOOK_ANNUNCI_URL (19/12/2026, solo per channel_key 'annunci':
+// webhook dedicato al canale #annunci. NON riusare DISCORD_WEBHOOK_URL,
+// che punta a #paddock-notifications per le notifiche automatiche)
 //
 // VSD Lab (19/12/2026): due destinazioni in più, stessa logica di
 // apps-script/DiscordMessenger.js.
-//   - 'annunci': webhook annunci pubblico, solo staff/admin. @everyone
+//   - 'annunci': webhook del canale #annunci, solo staff/admin. @everyone
 //     facoltativo, solo su richiesta esplicita (mention: 'everyone').
 //   - 'vsd_lab': Forum #idee-e-strumenti-ai. Nessun webhook: il post
 //     passa dal relay Vercel /api/discord-automations (azione "forum"),
@@ -94,7 +96,7 @@ const CHANNEL_WEBHOOK_PROPS: Record<string, string> = {
   staff: 'DISCORD_WEBHOOK_ADMIN_URL',
   barsport: 'DISCORD_WEBHOOK_BARSPORT_URL',
   gestione_gare: 'DISCORD_WEBHOOK_GESTIONE_GARE_URL',
-  annunci: 'DISCORD_WEBHOOK_URL',
+  annunci: 'DISCORD_WEBHOOK_ANNUNCI_URL',
 };
 
 // Forum destinations posted by the VSD Paddock bot through the Vercel relay.
