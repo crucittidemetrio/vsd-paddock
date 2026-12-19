@@ -54,6 +54,11 @@ jobs:
           mkdir -p supabase/functions
           for fn in ${{ steps.list.outputs.fns }}; do
             [ -f "cloud/functions/$fn/index.ts" ] || { echo "salto $fn (nessun index.ts)"; continue; }
+            # A folder named like a slug that another folder deploys to is only a
+            # placeholder (e.g. endurance-auditions-get <- social-manager): never deploy it.
+            if awk -v f="$fn" '$1 !~ /^#/ && $2==f{found=1} END{exit !found}' cloud/functions/slug-map.txt 2>/dev/null; then
+              echo "salto $fn (slug servito da un'altra cartella, vedi slug-map.txt)"; continue
+            fi
             # cartella -> slug su Supabase (es. social-manager vive sotto endurance-auditions-get, limite 100 funzioni)
             SLUG=$(awk -v f="$fn" '$1==f{print $2}' cloud/functions/slug-map.txt 2>/dev/null); SLUG=${SLUG:-$fn}
             rm -rf "supabase/functions/$SLUG"; cp -r "cloud/functions/$fn" "supabase/functions/$SLUG"
