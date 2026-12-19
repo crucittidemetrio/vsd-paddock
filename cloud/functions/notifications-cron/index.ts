@@ -583,19 +583,27 @@ async function runRosterActivity() {
     const relaySecret = Deno.env.get('DISCORD_RELAY_SECRET');
     if (!relayUrl || !relaySecret) throw new Error('relay non configurato');
     const endpoint = new URL(relayUrl).origin + '/api/discord-role-members';
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-discord-relay-secret': relaySecret },
-      body: JSON.stringify({ discordIds: candidates.map((d: any) => String(d.discord_id)) }),
-    });
-    const body = await res.json().catch(() => ({ ok: false, error: 'http_' + res.status }));
-    if (!body.ok) throw new Error(body.error || 'http_' + res.status);
-    const withRole = new Set<string>(body.with_role || []);
+    // Due segnali Statbot (19/12/2026): messaggi ("Attivo del Mese") e ore in
+    // vocale ("Presente in vocale"). Basta uno dei due per contare come attivo.
+    const ROLE_NAMES = ['Attivo del Mese', 'Presente in vocale'];
+    const withRole = new Set<string>();
+    const found: string[] = [];
+    for (const roleName of ROLE_NAMES) {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-discord-relay-secret': relaySecret },
+        body: JSON.stringify({ discordIds: candidates.map((d: any) => String(d.discord_id)), roleName }),
+      });
+      const body = await res.json().catch(() => ({ ok: false, error: 'http_' + res.status }));
+      if (!body.ok) { if (roleName === ROLE_NAMES[0]) throw new Error(body.error || 'http_' + res.status); continue; }
+      (body.with_role || []).forEach((x: string) => withRole.add(String(x)));
+      found.push(`${body.role_name}: ${(body.with_role || []).length}`);
+    }
     const ids = candidates.filter((d: any) => withRole.has(String(d.discord_id))).map((d: any) => d.id);
     if (ids.length > 0) {
       await supa.from('drivers').update({ discord_active_at: new Date().toISOString() }).in('id', ids);
     }
-    discordNote = `✅ Ruolo "${body.role_name}": ${ids.length} piloti`;
+    discordNote = `✅ Ruoli Statbot (${found.join(' · ')}): ${ids.length} piloti attivi`;
   } catch (e) {
     discordNote = `⚠️ Controllo Discord non riuscito (${String((e as any)?.message || e).slice(0, 120)}) — valutati solo i dati del Paddock`;
   }
