@@ -26,15 +26,20 @@
 //                                       #gestione-gare
 //   DISCORD_WEBHOOK_URL             — già esistente: webhook pubblico
 //                                     annunci team (postToDiscord_)
-//   DISCORD_WEBHOOK_VSD_LAB_URL     — nuovo (19/12/2026): webhook del
-//                                     Forum #idee-e-strumenti-ai (VSD Lab)
+//
+// Il Forum VSD Lab NON usa un webhook: passa dal relay Vercel
+// /api/discord-automations (azione "forum"), che posta come bot
+// VSD Paddock con il token che vive solo su Vercel. L'URL del relay è
+// derivato da DISCORD_RELAY_URL (stessa base, altro endpoint) e usa lo
+// stesso DISCORD_RELAY_SECRET: nessuna Script Property nuova.
 //
 // VSD Lab (19/12/2026): due destinazioni in più.
 //   - 'annunci': canale annunci pubblico, solo staff/admin (chi ha solo
 //     can_message non può parlare a tutto il server). Facoltativo
 //     @everyone, sempre e solo su richiesta esplicita.
-//   - 'vsd_lab': Forum. Un webhook su un canale Forum crea un nuovo post
-//     e richiede un titolo (thread_name), obbligatorio anche qui.
+//   - 'vsd_lab': Forum #idee-e-strumenti-ai. Ogni invio apre un nuovo
+//     post e richiede un titolo. Testo semplice, non embed (il relay
+//     pubblica solo content).
 //
 // Permessi: ctx.isStaff OPPURE ctx.canMessage. Il TP ha inizialmente
 // promosso i responsabili sezione a role='staff', ma questo sblocca
@@ -59,13 +64,14 @@ const CHANNEL_WEBHOOK_PROPS = {
   barsport: 'DISCORD_WEBHOOK_BARSPORT_URL',
   gestione_gare: 'DISCORD_WEBHOOK_GESTIONE_GARE_URL',
   annunci: 'DISCORD_WEBHOOK_URL',
-  vsd_lab: 'DISCORD_WEBHOOK_VSD_LAB_URL',
 };
+
+// Forum destinations posted by the VSD Paddock bot through the Vercel relay.
+// Value = forum channel name as matched by api/discord-automations.js.
+const FORUM_RELAY_CHANNELS = { vsd_lab: 'idee-e-strumenti-ai' };
 
 // Destinations reserved to staff/admin, even for can_message users.
 const STAFF_ONLY_CHANNELS = { annunci: true };
-// Forum channels: the webhook opens a new post, so a title is required.
-const FORUM_CHANNELS = { vsd_lab: true };
 // Only these channels may ping @everyone (staff only, explicit opt-in).
 const EVERYONE_MENTION_CHANNELS = { annunci: true };
 const FORUM_TITLE_MAX_LEN = 100; // Discord thread name limit
@@ -118,15 +124,27 @@ function handleMessengerSend(payload, ctx) {
 
 function messengerSendChannel_(payload, text, color, senderName, ctx) {
   const channelKey = String(payload.channel_key || '').trim();
+  const forumName = FORUM_RELAY_CHANNELS[channelKey];
   const propName = CHANNEL_WEBHOOK_PROPS[channelKey];
-  if (!propName) return fail('channel_key non valido: ' + channelKey);
+  if (!propName && !forumName) return fail('channel_key non valido: ' + channelKey);
   if (STAFF_ONLY_CHANNELS[channelKey] && !ctx.isStaff) {
     return fail('Il canale ' + CHANNEL_LABELS[channelKey] + ' è riservato a staff e admin');
   }
 
-  const isForum = !!FORUM_CHANNELS[channelKey];
+  const isForum = !!forumName;
   const title = String(payload.title || '').trim().slice(0, FORUM_TITLE_MAX_LEN);
   if (isForum && !title) return fail('Titolo del post obbligatorio per il Forum');
+
+  if (isForum) {
+    if (payload.mention === 'everyone') return fail('@everyone non consentito nel Forum');
+    const content = text + '\n\n— ' + senderName + ' · VSD Paddock';
+    const res = discordForumPost_(forumName, title, content);
+    if (!res.ok) return fail('Invio fallito: ' + res.error);
+    logAudit_(ctx, 'messenger.send', channelKey,
+      'Post creato in ' + CHANNEL_LABELS[channelKey] + ' ("' + title + '"): "' + text.slice(0, 80) + (text.length > 80 ? '…' : '') + '"',
+      null);
+    return ok({ mode: 'channel', channel_key: channelKey });
+  }
 
   const wantsEveryone = payload.mention === 'everyone';
   if (wantsEveryone && (!EVERYONE_MENTION_CHANNELS[channelKey] || !ctx.isStaff)) {
@@ -148,14 +166,13 @@ function messengerSendChannel_(payload, text, color, senderName, ctx) {
     allowed_mentions: { parse: wantsEveryone ? ['everyone'] : [] },
   };
   if (wantsEveryone) message.content = '@everyone';
-  if (isForum) message.thread_name = title;
 
   const result = postToDiscordWebhook_(message, propName);
   if (!result.ok) return fail('Invio fallito: ' + result.error);
 
   logAudit_(ctx, 'messenger.send', channelKey,
     'Messaggio postato su ' + (CHANNEL_LABELS[channelKey] || channelKey) +
-      (isForum ? ' (post "' + title + '")' : '') + (wantsEveryone ? ' con @everyone' : '') +
+      (wantsEveryone ? ' con @everyone' : '') +
       ': "' + text.slice(0, 80) + (text.length > 80 ? '…' : '') + '"',
     null);
 
@@ -260,6 +277,43 @@ function discordSendDm_(discordId, messagePayload) {
     }
     const body = JSON.parse(res.getContentText());
     if (!body.ok) return { ok: false, error: body.error || 'relay_error_sconosciuto' };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+/**
+ * Creates a post in a Discord forum as the VSD Paddock bot, through the
+ * Vercel relay /api/discord-automations (action "forum"). The relay URL
+ * is derived from DISCORD_RELAY_URL (.../api/discord-dm-relay), so no new
+ * Script Property is needed. Never throws: returns {ok, error?}.
+ */
+function discordForumPost_(forumName, title, content) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const dmRelayUrl = props.getProperty('DISCORD_RELAY_URL');
+    const relaySecret = props.getProperty('DISCORD_RELAY_SECRET');
+    if (!dmRelayUrl || !relaySecret) return { ok: false, error: 'relay_non_configurato' };
+    const relayUrl = dmRelayUrl.replace(/discord-dm-relay\/?$/, 'discord-automations');
+    if (relayUrl === dmRelayUrl) return { ok: false, error: 'DISCORD_RELAY_URL non riconosciuto' };
+
+    const res = UrlFetchApp.fetch(relayUrl, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-discord-relay-secret': relaySecret },
+      payload: JSON.stringify({ forum: [{ channel: forumName, title: title, content: content }] }),
+      muteHttpExceptions: true,
+    });
+    const status = res.getResponseCode();
+    if (status < 200 || status >= 300) {
+      return { ok: false, error: 'http_' + status + '_relay: ' + res.getContentText().slice(0, 200) };
+    }
+    const body = JSON.parse(res.getContentText());
+    const forum = body && body.forum;
+    if (!forum || forum.created !== 1) {
+      return { ok: false, error: (forum && forum.errors && forum.errors.join('; ')) || 'post_non_creato' };
+    }
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e.message };
