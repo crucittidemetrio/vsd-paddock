@@ -8,6 +8,7 @@ import { useUpcomingRaces } from '../../hooks/useRaces';
 import Logo from '../shared/Logo';
 import totalPaintLogo from '../../assets/total-paint-logo.webp';
 import NavIcon from '../shared/NavIcon';
+import { useChampionships } from '../../hooks/useChampionships';
 import { NAV_GROUPS, ADMIN_ITEMS, ADMIN_ONLY_ITEMS, canSeeReq } from '../../config/navigation';
 import './Sidebar.css';
 
@@ -194,6 +195,14 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
   const adminGrouped = groupAdminItems(orderedAdminItems);
   const adminOpen = isOpen('admin', false, orderedAdminItems);
 
+  // Campionati "in evidenza" (Admin › Campionati › Pagina pubblica): compaiono
+  // da soli in Eventi e campionati, senza toccare il codice (19/12/2026).
+  const champQuery = useChampionships({});
+  const champList = champQuery.data?.championships || champQuery.data || [];
+  const featuredItems = (Array.isArray(champList) ? champList : [])
+    .filter(c => c.featured && c.status !== 'draft')
+    .map(c => ({ to: `/championships/${c.id}`, label: c.name, icon: '♛', cls: c.status === 'completed' ? 'is-event is-archived' : 'is-event' }));
+
   return (
     <aside className={`sidebar${isMobileOpen ? ' is-mobile-open' : ''}`}>
       <div className="sidebar-brand">
@@ -222,7 +231,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
           renderNavItem({ to: `/roster/${driver.driver_id}`, label: 'Il mio profilo', icon: '☺' }, onMobileClose)}
 
         {NAV_GROUPS.filter(g => canSee(g.req)).map(group => {
-          const items = group.items.filter(i => canSee(i.req));
+          const items = [...(group.key === 'eventi' ? featuredItems : []), ...group.items].filter(i => canSee(i.req));
           if (!items.length) return null;
           const open = isOpen(group.key, group.defaultOpen, items);
           return (

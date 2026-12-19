@@ -1,6 +1,7 @@
 import { publicName } from '../utils/driverName';
 import { useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import SimpleMarkdown from '../components/shared/SimpleMarkdown';
 import { useChampionshipStandings, useChampionshipProgression } from '../hooks/useChampionshipStandings';
 import { lastRoundDeltas } from '../utils/standingsPositions';
 import { useDrivers } from '../hooks/useRoster';
@@ -167,6 +168,9 @@ export default function ChampionshipDetail() {
       {/* Notes are shown with or without the hero banner */}
       {championship.notes && (
         <p className={styles.notes}>{championship.notes}</p>
+      )}
+      {championship.page_content && (
+        <SimpleMarkdown text={championship.page_content} className={styles.pageContent} />
       )}
 
       {/* Banner se punti non configurati */}

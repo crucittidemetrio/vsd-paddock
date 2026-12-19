@@ -40,6 +40,8 @@ export default function ChampionshipRulesPanel({ championshipId, onClose }) {
   const [pointsText, setPointsText] = useState('');
   const [fastest, setFastest] = useState('');
   const [minPct, setMinPct] = useState('');
+  const [featured, setFeatured] = useState(false);
+  const [content, setContent] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -54,6 +56,8 @@ export default function ChampionshipRulesPanel({ championshipId, onClose }) {
       setPointsText((pr.race || []).join(', '));
       setFastest(pr.fastest_lap ?? '');
       setMinPct(pr.min_distance_pct ?? '');
+      setFeatured(!!d.featured);
+      setContent(d.page_content || '');
     });
     return () => { alive = false; };
   }, [championshipId]);
@@ -81,8 +85,9 @@ export default function ChampionshipRulesPanel({ championshipId, onClose }) {
     const { error } = await getSupabaseClient().rpc('championship_rules_save', {
       p_id: championshipId, p_adjustments: cleanAdj, p_disqualified: cleanDq, p_drop_worst: dropWorst, p_points_rules: rules,
     });
+    const pageRes = error ? null : await getSupabaseClient().rpc('championship_page_save', { p_id: championshipId, p_featured: featured, p_content: content });
     setSaving(false);
-    if (error) { setErr(error.message); return; }
+    if (error || pageRes?.error) { setErr((error || pageRes.error).message); return; }
     setAdj(cleanAdj); setDq(cleanDq); setSaved(true);
     qc.invalidateQueries();
   }
@@ -142,6 +147,17 @@ export default function ChampionshipRulesPanel({ championshipId, onClose }) {
           <p className={styles.dim}>Alcuni piloti non hanno ancora risultati: restano registrati e compaiono appena corrono.</p>
         )}
         <button className={styles.add} onClick={() => setDq([...dq, { driver_key: '', car_class: '', status: 'RIT', reason: 'Ritirato dal campionato' }])}>+ Aggiungi ritirato/squalificato</button>
+      </section>
+
+      <section className={styles.section}>
+        <h4>Pagina pubblica</h4>
+        <label className={styles.check}>
+          <input type="checkbox" checked={featured} onChange={e => setFeatured(e.target.checked)} />
+          Mostra nel menu "Eventi e campionati"
+        </label>
+        <textarea className={styles.input} style={{ width: '100%', marginTop: 8 }} rows={8} value={content} onChange={e => setContent(e.target.value)}
+          placeholder={'## Regolamento\nTesto…\n\n- Punto elenco\n- **Grassetto** e [link](https://…)'} />
+        <p className={styles.dim}>Testo mostrato nella pagina del campionato: ## titoli, - elenchi, **grassetto**, [link](https://…).</p>
       </section>
 
       <div className={styles.foot}>

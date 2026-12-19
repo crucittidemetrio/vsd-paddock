@@ -112,6 +112,7 @@ const BY_ROUTE = {
 export default function NavIcon({ to, name, glyph, size = 18 }) {
   let key = name || BY_ROUTE[to];
   if (!key && to?.startsWith('/roster/')) key = 'user';
+  if (!key && to?.startsWith('/championships/')) key = 'trophy';
   const paths = key && P[key];
   if (!paths) return glyph ?? null;
   return (

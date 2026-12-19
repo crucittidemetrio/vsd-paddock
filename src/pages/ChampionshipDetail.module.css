@@ -602,3 +602,11 @@ select.adjInput option { background-color: #0e1729; color: #fff; }
   font-size: var(--fs-xs);
   color: var(--color-text-muted);
 }
+
+/* Testo pagina campionato (19/12/2026) */
+.pageContent { max-width: 860px; margin: 0 0 var(--sp-6, 24px); color: var(--color-text-muted); line-height: 1.6; }
+.pageContent h3 { color: var(--color-text, #fff); margin: 1.4em 0 .4em; font-size: 1.15rem; }
+.pageContent h4 { color: var(--vsd-cyan); margin: 1.2em 0 .3em; font-size: .85rem; letter-spacing: .12em; text-transform: uppercase; }
+.pageContent ul { padding-left: 1.2em; }
+.pageContent a { color: var(--vsd-cyan); }
+.pageContent strong { color: var(--color-text, #fff); }
