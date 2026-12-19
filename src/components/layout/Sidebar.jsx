@@ -228,7 +228,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
           return (
             <div key={group.key} className="nav-group">
               {renderGroupHeader(group.key, group.label, open, group.accent)}
-              {open && items.map(item => renderNavItem(item, onMobileClose, item.cls || ''))}
+              {open && items.map(item => renderNavItem(item, onMobileClose, `grp-${group.key}${item.cls ? ' ' + item.cls : ''}`))}
             </div>
           );
         })}

@@ -98,6 +98,17 @@
 .nav-item:hover .nav-icon { opacity: 0.95; }
 .nav-item.is-active .nav-icon { opacity: 1; }
 
+/* Accento icona per gruppo (19/12/2026): ogni gruppo ha il suo colore,
+   le classi is-event/is-external/is-tool/is-admin qui sotto restano
+   prioritarie perche' dichiarate dopo con la stessa specificita'. */
+.nav-item.grp-team .nav-icon { color: var(--vsd-cyan); }
+.nav-item.grp-gare .nav-icon { color: #f6c453; }
+.nav-item.grp-prestazioni .nav-icon { color: #a78bfa; }
+.nav-item.grp-pilota .nav-icon { color: #f472b6; }
+/* Voce attiva: l'icona si accende con un leggero bagliore del suo colore. */
+.nav-item .nav-icon svg { transition: filter .15s ease, transform .15s ease; }
+.nav-item.is-active .nav-icon svg { filter: drop-shadow(0 0 4px currentColor); transform: scale(1.08); }
+
 /* Icone colorate per sezione, stessi accenti gia' usati per bordi/sfondi
    qui sotto (evento = arancio, strumento live = verde, admin = rosso) —
    cosi' l'icona comunica la sezione anche a riposo, non solo su
