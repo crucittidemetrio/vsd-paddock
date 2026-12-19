@@ -24,6 +24,7 @@ import CompanionTokenPanel from '../components/profile/CompanionTokenPanel';
 import PushNotificationsPanel from '../components/profile/PushNotificationsPanel';
 import EditProfilePanel from '../components/profile/EditProfilePanel';
 import AdminDriverPanel from '../components/profile/AdminDriverPanel';
+import PilotToolsPanel from '../components/profile/PilotToolsPanel';
 import MyIncidentsPanel from '../components/profile/MyIncidentsPanel';
 import { ROLES } from '../utils/constants';
 import DriverCard from '../components/wow/DriverCard';
@@ -399,6 +400,7 @@ export default function DriverProfile() {
         </div>
       </div>
 
+      {isOwnProfile && <PilotToolsPanel />}
       {isOwnProfile && <EditProfilePanel driver={driver} />}
       <AdminDriverPanel driver={driver} />
       {isOwnProfile && <PushNotificationsPanel />}
