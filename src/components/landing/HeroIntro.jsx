@@ -80,24 +80,39 @@ export function SplitTitle({ text, baseDelay = 2.6, className = '' }) {
   );
 }
 
-/** Numero che sale da 0 al valore, dopo `delay` secondi (solo in modalità full). */
+/**
+ * Numero che sale da 0 al valore, a partire da `delay` secondi dal mount
+ * (solo in modalità full).
+ *
+ * FIX (19/12/2026): il ritardo ripartiva a ogni cambio di `to`. I dati
+ * arrivano dopo il primo render (spesso in più passaggi), quindi il numero
+ * restava a 0 per altri `delay` secondi a ogni aggiornamento. Ora l'istante
+ * di partenza è fisso dal mount: se il valore arriva dopo, l'animazione
+ * parte subito dal numero mostrato in quel momento.
+ */
 export function CountUp({ to, delay = 0, play }) {
   const target = Number(to) || 0;
+  const [startAt] = useState(() => performance.now() + delay * 1000);
   const [value, setValue] = useState(play ? 0 : target);
+  const shown = useRef(value);
   const raf = useRef(null);
   useEffect(() => {
     if (!play) return undefined;
-    const timer = setTimeout(() => {
+    const from = shown.current;
+    const run = () => {
       const t0 = performance.now();
       const step = (now) => {
         const p = Math.min(1, (now - t0) / 1200);
-        setValue(Math.round(target * (1 - Math.pow(1 - p, 3))));
+        const v = Math.round(from + (target - from) * (1 - Math.pow(1 - p, 3)));
+        shown.current = v;
+        setValue(v);
         if (p < 1) raf.current = requestAnimationFrame(step);
       };
       raf.current = requestAnimationFrame(step);
-    }, delay * 1000);
+    };
+    const timer = setTimeout(run, Math.max(0, startAt - performance.now()));
     return () => { clearTimeout(timer); cancelAnimationFrame(raf.current); };
-  }, [play, target, delay]);
+  }, [play, target, startAt]);
   return <>{play ? value : target}</>;
 }
 

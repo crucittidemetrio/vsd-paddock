@@ -4,7 +4,7 @@ import { useDrivers } from '../hooks/useRoster';
 import { useRaces } from '../hooks/useRaces';
 import { useRecentTeamRaceResults } from '../hooks/useRaceResults';
 import { useTracks } from '../hooks/useLookups';
-import { useBestLaps } from '../hooks/useBestLaps';
+import { useShowcase } from '../hooks/useShowcase';
 import { useTeamRecords } from '../hooks/useTeamRecords';
 import Logo from '../components/shared/Logo';
 import Avatar from '../components/shared/Avatar';
@@ -68,7 +68,12 @@ export default function LandingPublic() {
   // Solo per il banner statistiche in hero — numeri aggregati come primo
   // colpo d'occhio "il team è vivo e attivo" per un visitatore che non
   // si è mai loggato, ispirato alla home di togamotorsport.co.uk.
-  const { data: allLaps } = useBestLaps();
+  // FIX (19/12/2026): il conteggio giri usava useBestLaps(), che chiama
+  // best-laps-list (riservata ai piloti loggati): per i visitatori
+  // rispondeva 401 e il contatore restava fermo ai soli giri gara.
+  // showcase.summary è pubblica e restituisce già il totale aggregato.
+  const { data: showcase } = useShowcase();
+  const lapsCount = Number(showcase?.stats?.verified_laps_count) || 0;
   // Teaser "Record di pista" — solo una manciata di righe, il Muro dei Record
   // completo resta dietro login (RequireTier minTier="pilot_vsd" su /records):
   // qui vogliamo dare un assaggio che fa venire voglia di entrare, non
@@ -183,7 +188,7 @@ export default function LandingPublic() {
               <span className={styles.statLabel}>Gare disputate</span>
             </div>
             <div className={styles.statItem}>
-              <span className={styles.statValue}><CountUp to={(allLaps || []).length} delay={7.3} play={play} /></span>
+              <span className={styles.statValue}><CountUp to={lapsCount} delay={7.3} play={play} /></span>
               <span className={styles.statLabel}>Giri registrati</span>
             </div>
           </div>
