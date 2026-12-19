@@ -7,6 +7,7 @@ import { useAdminNavOrder } from '../../hooks/useAdminNavOrder';
 import { useUpcomingRaces } from '../../hooks/useRaces';
 import Logo from '../shared/Logo';
 import totalPaintLogo from '../../assets/total-paint-logo.webp';
+import NavIcon from '../shared/NavIcon';
 import { NAV_GROUPS, ADMIN_ITEMS, ADMIN_ONLY_ITEMS, canSeeReq } from '../../config/navigation';
 import './Sidebar.css';
 
@@ -89,7 +90,7 @@ function renderNavItem(item, onMobileClose, extraClass = '', badgeCount = 0) {
       onClick={onMobileClose}
       className={({ isActive }) => `nav-item${extraClass ? ' ' + extraClass : ''}${isActive ? ' is-active' : ''}`}
     >
-      <span className="nav-icon">{item.icon}</span>
+      <span className="nav-icon"><NavIcon to={item.to} glyph={item.icon} /></span>
       <span className="nav-label">{item.label}</span>
       {badgeCount > 0 && <span className="nav-count">{badgeCount}</span>}
       {tagText && (
@@ -108,7 +109,7 @@ function renderReorderableAdminItem(item, { move, isFirst, isLast, badgeCount = 
   return (
     <div key={item.to} className="nav-item-row">
       <span className="nav-item is-admin nav-item-static">
-        <span className="nav-icon">{item.icon}</span>
+        <span className="nav-icon"><NavIcon to={item.to} glyph={item.icon} /></span>
         <span className="nav-label">{item.label}</span>
         {badgeCount > 0 && <span className="nav-count">{badgeCount}</span>}
       </span>
@@ -209,7 +210,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
             className={({ isActive }) => `nav-item nav-item-next${isActive ? ' is-active' : ''}`}
             title={nextRace.race_name || nextRace.title || 'Prossima gara'}
           >
-            <span className="nav-icon">➤</span>
+            <span className="nav-icon"><NavIcon name="next" glyph="➤" /></span>
             <span className="nav-label">
               Prossima gara
               <span className="nav-sublabel">{nextRace.race_name || nextRace.title}</span>
@@ -234,7 +235,7 @@ export default function Sidebar({ isMobileOpen = false, onMobileClose = () => {}
 
         {!isVsdPilot && (
           <NavLink to="/login" onClick={onMobileClose} className="nav-item nav-item-locked">
-            <span className="nav-icon">🔒︎</span>
+            <span className="nav-icon"><NavIcon name="lock" glyph="🔒︎" /></span>
             <span className="nav-label">
               Area riservata
               <span className="nav-sublabel">Accedi per statistiche e strumenti</span>

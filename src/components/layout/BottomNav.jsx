@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import NavIcon from '../shared/NavIcon';
 import './BottomNav.css';
 
 // Barra scorciatoie fissa in basso, solo su telefono (vedi CSS): le tre
@@ -20,7 +21,7 @@ export default function BottomNav({ onMenuClick, isMenuOpen = false }) {
           end={s.exact}
           className={({ isActive }) => `bottom-nav-item${isActive && !isMenuOpen ? ' is-active' : ''}`}
         >
-          <span className="bottom-nav-icon" aria-hidden="true">{s.icon}</span>
+          <span className="bottom-nav-icon" aria-hidden="true"><NavIcon to={s.to} glyph={s.icon} size={20} /></span>
           <span className="bottom-nav-label">{s.label}</span>
         </NavLink>
       ))}
@@ -30,7 +31,7 @@ export default function BottomNav({ onMenuClick, isMenuOpen = false }) {
         onClick={onMenuClick}
         aria-expanded={isMenuOpen}
       >
-        <span className="bottom-nav-icon" aria-hidden="true">☰</span>
+        <span className="bottom-nav-icon" aria-hidden="true"><NavIcon name="menu" glyph="☰" size={20} /></span>
         <span className="bottom-nav-label">Menu</span>
       </button>
     </nav>

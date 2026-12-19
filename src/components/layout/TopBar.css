@@ -191,3 +191,18 @@
     font-size: var(--fs-xs);
   }
 }
+/* Filetto tricolore (stile brochure Paddock, 19/12/2026): rosso, oro,
+   ciano lungo il bordo inferiore della barra in alto. */
+.topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  background: linear-gradient(90deg,
+    var(--vsd-red, #ff3b4e) 0 33%,
+    #f6c453 33% 50%,
+    var(--vsd-cyan, #00d9ff) 50% 100%);
+  pointer-events: none;
+}
