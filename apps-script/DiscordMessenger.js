@@ -63,7 +63,7 @@ const CHANNEL_WEBHOOK_PROPS = {
   staff: 'DISCORD_WEBHOOK_ADMIN_URL',
   barsport: 'DISCORD_WEBHOOK_BARSPORT_URL',
   gestione_gare: 'DISCORD_WEBHOOK_GESTIONE_GARE_URL',
-  annunci: 'DISCORD_WEBHOOK_URL',
+  annunci: 'DISCORD_WEBHOOK_ANNUNCI_URL', // #annunci, not #paddock-notifications
 };
 
 // Forum destinations posted by the VSD Paddock bot through the Vercel relay.
