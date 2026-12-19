@@ -20,6 +20,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { normalizeImageUrl } from '../utils/driveUrl';
 import { useBlobUpload } from '../hooks/useBlobUpload';
 import RaceResultsSection from '../components/race/RaceResultsSection';
+import RaceDebrief from '../components/race/RaceDebrief';
 import RaceRecap from '../components/wow/RaceRecap';
 import IncidentReportSection from '../components/shared/IncidentReportSection';
 import TrackKerbBackdrop from '../components/shared/TrackKerbBackdrop';
@@ -567,6 +568,13 @@ export default function RaceDetail() {
       <MyRaceReport raceId={raceId} />
 
       <RaceResultsSection raceId={raceId} drivers={drivers} />
+
+      {/* Debrief (VSD Lab): numbers from official results, pilots only */}
+      {statusKey === 'completed' && hasOfficialResults && (
+        <RequireTier minTier="pilot_vsd">
+          <RaceDebrief raceId={raceId} drivers={driversRaw} />
+        </RequireTier>
+      )}
 
       {/* Equipaggi — solo se la gara ha più vetture VSD (es. 8h Daytona).
           Con un equipaggio solo l'informazione è già ovvia dagli stint,
