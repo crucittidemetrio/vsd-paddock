@@ -13,6 +13,7 @@
 //              gare del calendario come eventi del server (serve "Gestisci eventi")
 //  - forum:    [{ channel, title, content }]  post nel forum (es. forum-campionati)
 //  - archiveStaleDays: n  chiude le discussioni senza messaggi da n giorni
+//                     (esclusi i post fissati nei Forum)
 //
 // Auth: header x-discord-relay-secret = DISCORD_RELAY_SECRET.
 
@@ -134,7 +135,8 @@ export default async function handler(request, response) {
     const res = { archived: 0, errors: 0 };
     for (const t of act.data?.threads || []) {
       const last = t.last_message_id ? snowflakeTime(t.last_message_id) : snowflakeTime(t.id);
-      if (last < limit && !t.thread_metadata?.locked) {
+      // Pinned forum posts (flag 2, e.g. the VSD Lab welcome) are never archived.
+      if (last < limit && !t.thread_metadata?.locked && !(t.flags & 2)) {
         const r = await call('PATCH', `/channels/${t.id}`, { archived: true });
         if (r.ok) res.archived++; else res.errors++;
       }

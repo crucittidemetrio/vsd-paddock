@@ -9,6 +9,16 @@
 // Secrets richiesti (da configurare separatamente):
 // DISCORD_WEBHOOK_ADMIN_URL, DISCORD_WEBHOOK_BARSPORT_URL,
 // DISCORD_WEBHOOK_GESTIONE_GARE_URL, DISCORD_RELAY_URL, DISCORD_RELAY_SECRET
+// DISCORD_WEBHOOK_URL (19/12/2026, solo per channel_key 'annunci')
+//
+// VSD Lab (19/12/2026): due destinazioni in più, stessa logica di
+// apps-script/DiscordMessenger.js.
+//   - 'annunci': webhook annunci pubblico, solo staff/admin. @everyone
+//     facoltativo, solo su richiesta esplicita (mention: 'everyone').
+//   - 'vsd_lab': Forum #idee-e-strumenti-ai. Nessun webhook: il post
+//     passa dal relay Vercel /api/discord-automations (azione "forum"),
+//     firmato dal bot VSD Paddock. URL derivato da DISCORD_RELAY_URL,
+//     stesso DISCORD_RELAY_SECRET. Titolo obbligatorio.
 //
 // FIX #335 (20/09/2026, trovato PRIMA del cutover frontend, mai
 // esposto a utenti reali): il ramo mode='dm' con target='few'/'single'
@@ -84,12 +94,24 @@ const CHANNEL_WEBHOOK_PROPS: Record<string, string> = {
   staff: 'DISCORD_WEBHOOK_ADMIN_URL',
   barsport: 'DISCORD_WEBHOOK_BARSPORT_URL',
   gestione_gare: 'DISCORD_WEBHOOK_GESTIONE_GARE_URL',
+  annunci: 'DISCORD_WEBHOOK_URL',
 };
+
+// Forum destinations posted by the VSD Paddock bot through the Vercel relay.
+// Value = forum channel name as matched by api/discord-automations.js.
+const FORUM_RELAY_CHANNELS: Record<string, string> = { vsd_lab: 'idee-e-strumenti-ai' };
+// Destinations reserved to staff/admin, even for can_message users.
+const STAFF_ONLY_CHANNELS: Record<string, boolean> = { annunci: true };
+// Only these channels may ping @everyone (staff only, explicit opt-in).
+const EVERYONE_MENTION_CHANNELS: Record<string, boolean> = { annunci: true };
+const FORUM_TITLE_MAX_LEN = 100; // Discord thread name limit
 
 const CHANNEL_LABELS: Record<string, string> = {
   staff: '⛔ Staff-only',
   barsport: '🍻 Bar-sport',
   gestione_gare: '🏁 Gestione gare',
+  annunci: '📣 Annunci',
+  vsd_lab: '🧪 VSD Lab (Forum)',
 };
 
 const corsHeaders = {
@@ -130,6 +152,35 @@ async function discordSendDm(discordId: string, messagePayload: unknown): Promis
     }
     const body = await res.json().catch(() => ({ ok: false }));
     if (!body.ok) return { ok: false, error: body.error || 'relay_error_sconosciuto' };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+
+// Creates a forum post as the VSD Paddock bot via /api/discord-automations.
+// The relay URL is derived from DISCORD_RELAY_URL (.../api/discord-dm-relay).
+async function discordForumPost(forumName: string, title: string, content: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const dmRelayUrl = Deno.env.get('DISCORD_RELAY_URL');
+    const relaySecret = Deno.env.get('DISCORD_RELAY_SECRET');
+    if (!dmRelayUrl || !relaySecret) return { ok: false, error: 'relay_non_configurato' };
+    const relayUrl = dmRelayUrl.replace(/discord-dm-relay\/?$/, 'discord-automations');
+    if (relayUrl === dmRelayUrl) return { ok: false, error: 'DISCORD_RELAY_URL non riconosciuto' };
+    const res = await fetch(relayUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-discord-relay-secret': relaySecret },
+      body: JSON.stringify({ forum: [{ channel: forumName, title, content }] }),
+    });
+    if (res.status < 200 || res.status >= 300) {
+      const text = await res.text().catch(() => '');
+      return { ok: false, error: 'http_' + res.status + '_relay: ' + text.slice(0, 200) };
+    }
+    const body = await res.json().catch(() => null);
+    const forum = body?.forum;
+    if (!forum || forum.created !== 1) {
+      return { ok: false, error: (forum?.errors || []).join('; ') || 'post_non_creato' };
+    }
     return { ok: true };
   } catch (e) {
     return { ok: false, error: String(e) };
@@ -207,8 +258,27 @@ Deno.serve(async (req: Request) => {
 
     if (mode === 'channel') {
       const channelKey = String(payload?.channel_key || '').trim();
+      const forumName = FORUM_RELAY_CHANNELS[channelKey];
       const envName = CHANNEL_WEBHOOK_PROPS[channelKey];
-      if (!envName) return json({ ok: false, error: 'channel_key non valido: ' + channelKey }, 400);
+      if (!envName && !forumName) return json({ ok: false, error: 'channel_key non valido: ' + channelKey }, 400);
+      if (STAFF_ONLY_CHANNELS[channelKey] && !isStaff) {
+        return json({ ok: false, error: 'Il canale ' + CHANNEL_LABELS[channelKey] + ' è riservato a staff e admin' }, 403);
+      }
+      const wantsEveryone = payload?.mention === 'everyone';
+      if (wantsEveryone && (!EVERYONE_MENTION_CHANNELS[channelKey] || !isStaff)) {
+        return json({ ok: false, error: '@everyone consentito solo nel canale Annunci e solo allo staff' }, 403);
+      }
+      const excerpt = '"' + text.slice(0, 80) + (text.length > 80 ? '…' : '') + '"';
+
+      if (forumName) {
+        const title = String(payload?.title || '').trim().slice(0, FORUM_TITLE_MAX_LEN);
+        if (!title) return json({ ok: false, error: 'Titolo del post obbligatorio per il Forum' }, 400);
+        const res = await discordForumPost(forumName, title, text + '\n\n— ' + senderName + ' · VSD Paddock');
+        if (!res.ok) return json({ ok: false, error: 'Invio fallito: ' + res.error }, 400);
+        await logAudit(supabase, me.team_id, me.id, 'messenger.send', channelKey,
+          senderName + ': Post creato in ' + CHANNEL_LABELS[channelKey] + ' ("' + title + '"): ' + excerpt);
+        return json({ ok: true, data: { mode: 'channel', channel_key: channelKey } });
+      }
 
       const embed = {
         author: { name: 'VSD Paddock' },
@@ -217,11 +287,18 @@ Deno.serve(async (req: Request) => {
         timestamp: new Date().toISOString(),
         footer: { text: 'Inviato da ' + senderName },
       };
-      const result = await postToDiscordWebhook({ embeds: [embed] }, envName);
+      const message: Record<string, unknown> = {
+        username: 'VSD Paddock',
+        embeds: [embed],
+        // Mentions inside the embed never ping; content pings only when asked.
+        allowed_mentions: { parse: wantsEveryone ? ['everyone'] : [] },
+      };
+      if (wantsEveryone) message.content = '@everyone';
+      const result = await postToDiscordWebhook(message, envName);
       if (!result.ok) return json({ ok: false, error: 'Invio fallito: ' + result.error }, 400);
 
       await logAudit(supabase, me.team_id, me.id, 'messenger.send', channelKey,
-        senderName + ': Messaggio postato su ' + (CHANNEL_LABELS[channelKey] || channelKey) + ': "' + text.slice(0, 80) + (text.length > 80 ? '…' : '') + '"');
+        senderName + ': Messaggio postato su ' + (CHANNEL_LABELS[channelKey] || channelKey) + (wantsEveryone ? ' con @everyone' : '') + ': ' + excerpt);
 
       return json({ ok: true, data: { mode: 'channel', channel_key: channelKey } });
     }
