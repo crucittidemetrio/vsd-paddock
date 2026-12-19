@@ -78,6 +78,8 @@ const ClashOfClasses = lazy(() => import('./pages/ClashOfClasses'));
 const AdminClashResults = lazy(() => import('./pages/AdminClashResults'));
 const AciLmgt3Challenge = lazy(() => import('./pages/AciLmgt3Challenge'));
 const EraSeason3         = lazy(() => import('./pages/EraSeason3'));
+const Lab                = lazy(() => import('./pages/Lab'));
+const LabArticle         = lazy(() => import('./pages/LabArticle'));
 const AdminRosterPreview = lazy(() => import('./pages/AdminRosterPreview'));
 const AdminCalendarPreview = lazy(() => import('./pages/AdminCalendarPreview'));
 const AdminAuthPreview = lazy(() => import('./pages/AdminAuthPreview'));
@@ -153,6 +155,8 @@ export default function App() {
               <Route path="/compare" element={<Compare />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
+              <Route path="/lab" element={<Lab />} />
+              <Route path="/lab/:slug" element={<LabArticle />} />
 
               {/* ── Private: richiede pilot_vsd o superiore ── */}
               <Route
