@@ -63,11 +63,39 @@ async function resolveLegacyDriver(serviceClient: any, legacyToken: string | und
   }
 }
 
+// ── Stile unico VSD per gli embed Discord (19/12/2026) ──
+// Stesso autore, footer con logo, timestamp e palette del Paddock su tutti i
+// post del bot. I colori "vecchi" vengono mappati sulla palette del sito;
+// author/footer già presenti nell'embed vengono rispettati.
+const VSD_ICON = 'https://vsd-paddock.vercel.app/icons/icon-192.png';
+const VSD_PALETTE: Record<number, number> = {
+  0xa855f7: 0xa78bfa, 0xf87171: 0xff3b4e, 0x3b8bff: 0x00d9ff, 0x3b82f6: 0x00d9ff,
+  0x22c55e: 0x3ddc84, 0xfbbf24: 0xf6c453, 0xf59e0b: 0xf6c453,
+};
+// deno-lint-ignore no-explicit-any
+function vsdBrand(payload: any): any {
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.embeds)) return payload;
+  return {
+    username: 'VSD Paddock', avatar_url: VSD_ICON, ...payload,
+    // deno-lint-ignore no-explicit-any
+    embeds: payload.embeds.map((e: any) => {
+      const ft: string | undefined = e?.footer?.text;
+      return {
+        ...e,
+        color: VSD_PALETTE[e?.color] ?? e?.color ?? 0x00d9ff,
+        author: e?.author ?? { name: 'VSD Paddock', icon_url: VSD_ICON, url: 'https://vsd-paddock.vercel.app' },
+        footer: { text: ft ? (ft.includes('VSD Paddock') ? ft : `${ft} · VSD Paddock`) : 'VSD Paddock', icon_url: e?.footer?.icon_url || VSD_ICON },
+        timestamp: e?.timestamp ?? new Date().toISOString(),
+      };
+    }),
+  };
+}
+
 async function postToDiscordWebhook(payload: unknown, envName: string): Promise<void> {
   try {
     const url = Deno.env.get(envName);
     if (!url) return;
-    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(vsdBrand(payload)) });
   } catch (_e) {
     // notifica non bloccante
   }

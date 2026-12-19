@@ -3,7 +3,7 @@
 
 .dcard {
   --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 50%;
-  position: relative; width: 230px; height: 340px; border-radius: 18px; padding: 14px; overflow: hidden;
+  position: relative; width: 230px; min-height: 340px; border-radius: 18px; padding: 14px 14px 16px; overflow: hidden;
   transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d;
   transition: transform 0.15s ease-out; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
   background: linear-gradient(155deg, #16243f, #0a1224 60%, #13203a);
@@ -61,8 +61,9 @@
 .dcard-meta { text-align: center; font-size: 10px; letter-spacing: 0.2em; color: var(--color-text-dim, #7d8aa6); margin-bottom: 10px; }
 .dcard-stats { position: relative; z-index: 2; display: grid; gap: 4px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px; }
 .dcard-stats div { text-align: center; }
-.dcard-stats b { display: block; font-size: 18px; color: var(--color-text, #e8f1ff); }
-.dcard-stats small { font-size: 9px; letter-spacing: 0.1em; color: var(--color-text-dim, #7d8aa6); text-transform: uppercase; }
+.dcard-stats b { display: block; font-size: 18px; line-height: 1.2; color: var(--color-text, #e8f1ff); }
+/* etichette sotto i numeri: prima tagliate dal fondo della card e troppo scure (19/12/2026) */
+.dcard-stats small { display: block; margin-top: 3px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.2; color: #aab8d6; text-transform: uppercase; white-space: nowrap; }
 
 /* ─── Variante griglia Roster ─── */
 .dcard-wrap-grid { animation: none; height: 100%; }
