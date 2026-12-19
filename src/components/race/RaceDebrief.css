@@ -1,0 +1,70 @@
+.rdb-lead {
+  margin: -4px 0 12px;
+  font-size: 0.85rem;
+  color: #999;
+  max-width: 70ch;
+}
+
+.rdb-scroll {
+  overflow-x: auto;
+}
+
+.rdb-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+}
+
+.rdb-table th {
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #888;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rdb-table td {
+  padding: 11px 14px;
+  font-size: 0.9rem;
+  color: #eee;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+
+.rdb-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.rdb-name {
+  font-weight: 600;
+}
+
+.rdb-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.rdb-muted {
+  color: #888;
+}
+
+.rdb-best {
+  color: #4ade80;
+  font-weight: 600;
+}
+
+.rdb-dnf {
+  color: #f87171;
+  font-weight: 700;
+}
+
+.rdb-trend--up .rdb-trend-num {
+  color: #4ade80;
+}
+
+.rdb-trend--down .rdb-trend-num {
+  color: #f87171;
+}
