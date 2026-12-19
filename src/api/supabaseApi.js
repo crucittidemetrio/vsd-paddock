@@ -726,7 +726,9 @@ async function callEdgeFunction(slug, body, action) {
 
   // 22/10/2026: con un token legacy valido si usa (o si ottiene, una volta
   // sola) la sessione Supabase vera — vedi ensureSessionFromLegacy.
-  const storedLegacy = typeof localStorage !== 'undefined' ? localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY) : null;
+  const storedRaw = typeof localStorage !== 'undefined' ? localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY) : null;
+  // Login nativo: niente token Apps Script, si usa solo la sessione Supabase.
+  const storedLegacy = storedRaw && !storedRaw.startsWith('native:') ? storedRaw : null;
   const legacyUsable = storedLegacy && !isLegacyTokenExpired(storedLegacy);
   // Mai bloccare una chiamata per colpa della sessione: oltre 6 s si procede
   // senza (token legacy nel body, come prima del 22/10).

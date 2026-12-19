@@ -83,6 +83,8 @@ export async function ensureSessionFromLegacy(legacyToken) {
   const supabase = getSupabaseClient();
   if (!supabase || !legacyToken) return null;
   const { data } = await supabase.auth.getSession();
+  // Login Discord nativo: la sessione Supabase è già quella giusta.
+  if (String(legacyToken).startsWith('native:')) return data?.session || null;
   let bound = null;
   try { bound = localStorage.getItem(BOUND_LEGACY_KEY); } catch { /* ignore */ }
   if (data?.session) {
@@ -196,5 +198,35 @@ export function extractDiscordProfile(session) {
   return {
     discordUsername: meta.full_name || meta.name || meta.custom_claims?.global_name || null,
     discordAvatarUrl: meta.avatar_url || null,
+  };
+}
+
+/**
+ * Login Discord nativo (19/12/2026): dopo il ritorno da Discord collega
+ * l'utente Supabase alla scheda pilota (stesso discord_id) e prepara i
+ * dati per AuthContext.setDiscordSession. Ritorna null se non c'è una
+ * sessione Discord.
+ */
+export async function completeNativeLogin() {
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+  const session = await getSupabaseSession();
+  const isDiscord = (session?.user?.identities || []).some(i => i.provider === 'discord')
+    || session?.user?.app_metadata?.provider === 'discord';
+  if (!session?.user?.id || !isDiscord) return null;
+  try { localStorage.removeItem(BOUND_LEGACY_KEY); } catch { /* ignore */ }
+  await supabase.rpc('link_driver_by_discord').then(() => {}, () => {});
+  const { driver, tier } = await resolveDriverAndTier(session);
+  const { discordUsername, discordAvatarUrl } = extractDiscordProfile(session);
+  const sims = Array.isArray(driver?.preferred_sims) ? driver.preferred_sims
+    : (driver?.preferred_sims ? String(driver.preferred_sims).split(/[,;\s]+/).filter(Boolean) : []);
+  return {
+    token: 'native:' + session.user.id,
+    tier: driver ? tier : 'guest',
+    sims,
+    driver_id: driver?.driver_code || null,
+    driver: driver ? { ...driver, driver_id: driver.driver_code } : null,
+    discord_username: discordUsername,
+    discord_avatar_url: discordAvatarUrl,
   };
 }

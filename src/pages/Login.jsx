@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { signInWithDiscord } from '../api/supabaseAuth';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../api/client';
@@ -26,6 +27,18 @@ export default function Login() {
 
   // Login Discord OAuth (Wave 10)
   // Wave 10.X: access_code legacy rimosso, Discord OAuth è l'unico metodo di login.
+  async function onNativeClick() {
+    setError('');
+    setDiscordBusy(true);
+    try {
+      await signInWithDiscord(window.location.origin + '/auth/callback?native=1');
+    } catch (err) {
+      console.error('[Login] signInWithDiscord failed', err);
+      setError(err.message || 'Impossibile avviare il login Discord');
+      setDiscordBusy(false);
+    }
+  }
+
   async function onDiscordClick() {
     setError('');
     setDiscordBusy(true);
@@ -52,10 +65,13 @@ export default function Login() {
         <button
           className="login-submit login-discord"
           type="button"
-          onClick={onDiscordClick}
+          onClick={onNativeClick}
           disabled={discordBusy}
         >
           {discordBusy ? LABELS.auth_discord_loading : LABELS.auth_discord_button}
+        </button>
+        <button type="button" className="login-alt" onClick={onDiscordClick} disabled={discordBusy}>
+          Problemi di accesso? Usa il metodo classico
         </button>
 
         {error && <div className="login-error">{error}</div>}

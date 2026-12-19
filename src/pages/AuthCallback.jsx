@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { api } from '../api/client';
+import { completeNativeLogin } from '../api/supabaseAuth';
 import { LABELS } from '../utils/constants';
 import './Login.css';
 
@@ -43,7 +44,8 @@ export default function AuthCallback() {
   // nulla di asincrono da aspettare.
   const code = searchParams.get('code');
   const state = searchParams.get('state');
-  const missingParams = !code || !state;
+  const isNative = searchParams.get('native') === '1';
+  const missingParams = isNative ? false : (!code || !state);
 
   const [error, setError] = useState(missingParams ? 'Parametri OAuth mancanti nell\'URL.' : null);
   const [processing, setProcessing] = useState(!missingParams);
@@ -55,6 +57,17 @@ export default function AuthCallback() {
     if (missingParams) return; // già gestito sopra, nessuna chiamata da fare
     if (calledRef.current) return;
     calledRef.current = true;
+
+    if (isNative) {
+      completeNativeLogin()
+        .then(data => {
+          if (!data) throw new Error('Accesso Discord non completato. Riprova o usa il metodo classico.');
+          setDiscordSession(data);
+          navigate('/', { replace: true });
+        })
+        .catch(err => { setError(err.message); setProcessing(false); });
+      return;
+    }
 
     api.auth.discordCallback(code, state)
       .then(data => {
@@ -68,7 +81,7 @@ export default function AuthCallback() {
         setError(userMessage);
         setProcessing(false);
       });
-  }, [missingParams, code, state, setDiscordSession, navigate]);
+  }, [missingParams, isNative, code, state, setDiscordSession, navigate]);
 
   // Edge case: già loggato (es. browser back button) → redirect
   useEffect(() => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { STORAGE, TIERS, TIER_ORDER } from '../utils/constants';
 import { AuthContext } from './authContextObject';
 import { getLegacyTokenExpiry, isLegacyTokenExpired, SESSION_EXPIRED_EVENT } from '../utils/legacyToken';
-import { signOutSupabase } from '../api/supabaseAuth';
+import { signOutSupabase, completeNativeLogin } from '../api/supabaseAuth';
 
 /**
  * Legge la sessione salvata in localStorage. Pura, nessun side-effect.
@@ -165,6 +165,15 @@ export function AuthProvider({ children }) {
     if (currentIdx === -1 || minIdx === -1) return false;
     return currentIdx >= minIdx;
   }
+
+  // Login Discord nativo: se si torna da Discord su una pagina qualsiasi
+  // (o la sessione Supabase c'è ma il contesto è vuoto), completa l'accesso.
+  useEffect(() => {
+    if (token) return;
+    let alive = true;
+    completeNativeLogin().then(data => { if (alive && data) setDiscordSession(data); }).catch(() => {});
+    return () => { alive = false; };
+  }, [token]);
 
   const value = {
     driver,
