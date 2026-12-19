@@ -1,0 +1,41 @@
+# Edge Function pubblicate con verify_jwt=false (controllo accessi fatto
+# dentro la funzione). Letto dal workflow deploy-edge-functions.yml.
+# Allineato allo stato in produzione il 19/12/2026.
+best-laps-add
+best-laps-update
+candidates-update
+championships-list
+championships-save-adjustments
+clash-incidents-list
+clash-incidents-report
+clash-participants-remove
+clash-participants-update
+clash-results-submit-round
+endurance-auditions-get
+fuel-log-live
+fuel-log-sample
+fuel-my-session
+fuel-stints
+fuel-summary
+incidents-report
+incidents-resolve
+lap-data-import
+lap-data-session
+lap-data-sessions
+lookups-cars
+lookups-tracks
+notifications-cron
+push-subscribe
+race-results-import
+races-add
+races-list
+roster-list
+session-rsvp-list
+session-rsvp-set
+standings-by-championship
+standings-by-driver
+standings-progression
+team-sessions-create
+team-sessions-list
+team-sessions-remove
+team-sessions-update
