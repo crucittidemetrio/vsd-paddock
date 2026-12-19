@@ -52,6 +52,12 @@ export const NAV_GROUPS = [
     ],
   },
   {
+    key: 'lab', label: 'Lab',
+    items: [
+      { to: '/lab', label: 'VSD Lab', icon: '⚗' },
+    ],
+  },
+  {
     key: 'pilota', label: 'Area pilota', req: 'pilot', accent: 'pilot',
     items: [
       { to: '/team-sessions', label: 'Sessioni team', icon: '◔' },
