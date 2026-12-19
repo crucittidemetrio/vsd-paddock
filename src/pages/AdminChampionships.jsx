@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useChampionships, useAddChampionship, useUpdateChampionship } from '../hooks/useChampionships';
+import ChampionshipRulesPanel from '../components/admin/ChampionshipRulesPanel';
 import styles from './AdminChampionships.module.css';
 
 // #387/#395: gap "creazione nuovo campionato senza UI" — prima di questa
@@ -207,7 +208,9 @@ export default function AdminChampionships() {
 }
 
 function ChampionshipRow({ championship: c, onStatusChange }) {
+  const [rulesOpen, setRulesOpen] = useState(false);
   return (
+    <div>
     <div className={`${styles.row} ${styles['status_' + c.status]}`}>
       <div className={styles.rowMain}>
         <div className={styles.rowHead}>
@@ -224,6 +227,9 @@ function ChampionshipRow({ championship: c, onStatusChange }) {
         </div>
       </div>
       <div className={styles.rowActions}>
+        <button type="button" className={styles.statusSelect} onClick={() => setRulesOpen(v => !v)}>
+          {rulesOpen ? 'Chiudi regole' : 'Regole e penalità'}
+        </button>
         <select
           className={styles.statusSelect}
           value={c.status}
@@ -234,6 +240,8 @@ function ChampionshipRow({ championship: c, onStatusChange }) {
           ))}
         </select>
       </div>
+    </div>
+    {rulesOpen && <ChampionshipRulesPanel championshipId={c.id} onClose={() => setRulesOpen(false)} />}
     </div>
   );
 }
