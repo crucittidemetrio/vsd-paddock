@@ -1,8 +1,25 @@
+import { useQuery } from '@tanstack/react-query';
 import { useSyncGarage61 } from '../hooks/useSyncGarage61';
+import { getSupabaseClient } from '../api/supabaseClient';
 import styles from './AdminImportStandings.module.css';
 
 export default function AdminGarage61Sync() {
   const syncMutation = useSyncGarage61();
+  // Stato del sync automatico (19/12/2026): ultimo giro, avanzamento,
+  // pausa per rate limit, ultimo giro importato.
+  const statusQuery = useQuery({
+    queryKey: ['garage61Status', syncMutation.isSuccess],
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await getSupabaseClient().rpc('garage61_status');
+      if (error) throw error;
+      return data;
+    },
+  });
+  const st = statusQuery.data || {};
+  const s2 = st.status || {};
+  const pausedUntil = s2.retry_until && new Date(s2.retry_until) > new Date() ? new Date(s2.retry_until) : null;
+  const fmt = (iso) => (iso ? new Date(iso).toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
   async function handleSync() {
     try {
@@ -27,6 +44,35 @@ export default function AdminGarage61Sync() {
       </header>
 
       <section className={styles.card}>
+        <p className={styles.label}><strong>Stato del sync automatico</strong></p>
+        <div className={styles.statsRow}>
+          <div className={styles.stat}>
+            <div className={styles.statValue}>{fmt(st.last_full_cycle)}</div>
+            <div className={styles.statLabel}>Ultimo giro completo</div>
+          </div>
+          <div className={styles.stat}>
+            <div className={styles.statValue}>{s2.total ? `${s2.pos ?? 0}/${s2.total}` : '—'}</div>
+            <div className={styles.statLabel}>Piste lette nel giro in corso</div>
+          </div>
+          <div className={styles.stat}>
+            <div className={styles.statValue}>{fmt(st.last_lap?.at)}</div>
+            <div className={styles.statLabel}>Ultimo giro importato ({st.last_lap?.total ?? 0} in totale)</div>
+          </div>
+          <div className={styles.stat}>
+            <div className={styles.statValue}>{st.drivers_with_iracing ?? '—'} / {st.tracks_mapped ?? '—'}</div>
+            <div className={styles.statLabel}>Piloti con ID iRacing / piste mappate</div>
+          </div>
+        </div>
+        {pausedUntil && (
+          <p className={styles.label}>⏸ Garage61 ha chiesto una pausa (limite richieste): si riprende da solo alle {pausedUntil.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}.</p>
+        )}
+        {!pausedUntil && s2.error && <p className={styles.label}>Ultimo avviso: {s2.error}</p>}
+        {(s2.idle_cycles || 0) >= 3 && (
+          <p className={styles.label}>Nessun giro iRacing nuovo negli ultimi {s2.idle_cycles} giri completi: il controllo passa a ogni 12 ore per non consumare il limite di Garage61. Torna ogni 3 ore appena arrivano giri nuovi.</p>
+        )}
+      </section>
+
+      <section className={styles.card}>
         <p className={styles.label}>
           Pull dei lap puliti per tutti i tracks IRC mappati.
           Quando incontra auto non presenti nel catalogo VSD,
@@ -42,7 +88,7 @@ export default function AdminGarage61Sync() {
             type="button"
             className={styles.btnPrimary}
             onClick={handleSync}
-            disabled={syncMutation.isPending}
+            disabled={syncMutation.isPending || !!pausedUntil}
           >
             {syncMutation.isPending ? 'Sync in corso… (fino a 2 min)' : 'Avvia Sync Garage61'}
           </button>

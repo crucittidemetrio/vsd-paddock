@@ -805,7 +805,9 @@ async function syncTeamGarage61(supa: any, team: any) {
       catch (e: any) {
         const wait = (Number(e?.retryAfter) || 0) * 1000 + 1000;
         if (e?.status === 429 && Date.now() - t0 + wait < BUDGET_MS) { await new Promise((r) => setTimeout(r, wait)); continue; }
-        stats.errors++; stats.firstError = String(e?.message || e); break;
+        stats.errors++; stats.firstError = String(e?.message || e);
+        if (e?.status === 429) stats.retryAfter = Number(e?.retryAfter) || 120;
+        break;
       }
     }
     if (data === null) break;
@@ -862,6 +864,19 @@ async function syncTeamGarage61(supa: any, team: any) {
     await supa.from('teams').update({ garage61_sync_track_pos: stopPos, garage61_sync_cycle_at: cycleAt }).eq('id', teamId);
     stats.cycle = `parziale: piste ${stopPos}/${allG61Tracks.length}, riprende al prossimo giro`;
   }
+  // Stato leggibile dall'Admin (19/12/2026): esito dell'ultimo giro, blocco
+  // per rate limit e conteggio dei giri completi senza novità.
+  {
+    const prev = team.garage61_sync_status || {};
+    const idle = stopPos < 0 ? (stats.imported > 0 ? 0 : (Number(prev.idle_cycles) || 0) + 1) : (Number(prev.idle_cycles) || 0);
+    const status: any = {
+      at: nowIso, imported: stats.imported, laps: stats.laps, errors: stats.errors, error: stats.firstError,
+      cycle: stats.cycle, pos: stopPos < 0 ? allG61Tracks.length : stopPos, total: allG61Tracks.length,
+      idle_cycles: idle, last_import_at: stats.imported > 0 ? nowIso : (prev.last_import_at || null),
+      retry_until: stats.retryAfter ? new Date(Date.now() + stats.retryAfter * 1000).toISOString() : null,
+    };
+    await supa.from('teams').update({ garage61_sync_status: status }).eq('id', teamId);
+  }
 
   if (unmappedCars.size > 0) {
     const { data: allCars } = await supa.from('cars').select('car_id');
@@ -899,16 +914,31 @@ let G61_CHUNK = 10;
 let G61_TFMT = 'comma';
 async function runGarage61Sync() {
   const supa = db();
-  const { data: teams } = await supa.from('teams').select('id, garage61_team_slug, garage61_last_sync_at, garage61_sync_track_pos, garage61_sync_cycle_at').not('garage61_team_slug', 'is', null);
+  const { data: teams } = await supa.from('teams').select('id, garage61_team_slug, garage61_last_sync_at, garage61_sync_track_pos, garage61_sync_cycle_at, garage61_sync_status').not('garage61_team_slug', 'is', null);
   const out: any[] = [];
   for (const t of teams ?? []) {
-    // a giro in corso (track_pos > 0) si prosegue sempre; a giro chiuso, al massimo ogni 3h
-    if (!G61_FORCE && !(Number(t.garage61_sync_track_pos) > 0) && t.garage61_last_sync_at && Date.now() - new Date(t.garage61_last_sync_at).getTime() < 3 * 3600 * 1000) {
-      out.push({ team: t.garage61_team_slug, skipped: 'ultimo sync < 3h' });
+    const st = t.garage61_sync_status || {};
+    // Rate limit Garage61: finché dura il blocco non si chiama l'API, nemmeno col pulsante.
+    if (st.retry_until && Date.now() < new Date(st.retry_until).getTime()) {
+      const sec = Math.ceil((new Date(st.retry_until).getTime() - Date.now()) / 1000);
+      out.push({ team: t.garage61_team_slug, skipped: `Garage61 in pausa per limite richieste: riprova tra ${sec}s` });
+      continue;
+    }
+    // A giro in corso (track_pos > 0) si prosegue sempre; a giro chiuso ogni 3h,
+    // oppure ogni 12h dopo 3 giri completi senza giri nuovi (team fermo su iRacing).
+    const intervalH = (Number(st.idle_cycles) || 0) >= 3 ? 12 : 3;
+    if (!G61_FORCE && !(Number(t.garage61_sync_track_pos) > 0) && t.garage61_last_sync_at && Date.now() - new Date(t.garage61_last_sync_at).getTime() < intervalH * 3600 * 1000) {
+      out.push({ team: t.garage61_team_slug, skipped: `ultimo sync < ${intervalH}h` });
       continue;
     }
     try { out.push({ team: t.garage61_team_slug, ...(await syncTeamGarage61(supa, t)) }); }
-    catch (e) { out.push({ team: t.garage61_team_slug, error: String((e as any)?.message || e) }); }
+    catch (e) {
+      const msg = String((e as any)?.message || e);
+      const ra = (e as any)?.status === 429 ? (Number((e as any)?.retryAfter) || 120) : 0;
+      await supa.from('teams').update({ garage61_sync_status: { ...st, at: new Date().toISOString(), errors: 1, error: msg,
+        retry_until: ra ? new Date(Date.now() + ra * 1000).toISOString() : null } }).eq('id', t.id);
+      out.push({ team: t.garage61_team_slug, error: msg });
+    }
   }
   return { ok: true, teams: out };
 }
