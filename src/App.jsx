@@ -62,6 +62,7 @@ const Terms       = lazy(() => import('./pages/Terms'));
 const ConsentForm = lazy(() => import('./pages/ConsentForm'));
 const AdminConsents = lazy(() => import('./pages/AdminConsents'));
 const AdminAuditLog = lazy(() => import('./pages/AdminAuditLog'));
+const AdminUsage = lazy(() => import('./pages/AdminUsage'));
 const AdminHome = lazy(() => import('./pages/AdminHome'));
 const Overview = lazy(() => import('./pages/Overview'));
 const AdminCandidates = lazy(() => import('./pages/AdminCandidates'));
@@ -310,6 +311,10 @@ export default function App() {
               <Route
                 path="/admin/consents"
                 element={<AdminRoute><AdminConsents /></AdminRoute>}
+              />
+              <Route
+                path="/admin/usage"
+                element={<AdminRoute><AdminUsage /></AdminRoute>}
               />
               <Route
                 path="/admin/audit-log"

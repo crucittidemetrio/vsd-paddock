@@ -100,6 +100,7 @@ export const ADMIN_ONLY_ITEMS = [
   { to: '/admin/social-manager', label: 'Social Manager', icon: '◎', group: 'contenuti' },
   { to: '/admin/consents', label: 'Consensi (staff)', icon: '✎', group: 'sistema' },
   { to: '/admin/audit-log', label: 'Registro di controllo', icon: '☰', group: 'sistema' },
+  { to: '/admin/usage', label: "Statistiche d'uso", icon: '▥', group: 'sistema' },
   { to: '/admin/treasury', label: 'Cassa / rendiconto', icon: '€', group: 'finanze' },
 ];
 

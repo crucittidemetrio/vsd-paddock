@@ -105,6 +105,7 @@ const BY_ROUTE = {
   '/admin/consents': 'shield',
   '/admin/audit-log': 'log',
   '/admin/treasury': 'euro',
+  '/admin/usage': 'chart',
 };
 
 /** Icona per una voce di menu. `name` forza un'icona; altrimenti si usa `to`. */

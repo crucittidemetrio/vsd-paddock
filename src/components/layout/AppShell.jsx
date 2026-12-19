@@ -6,6 +6,7 @@ import BottomNav from './BottomNav';
 import ConsentGate from '../auth/ConsentGate';
 import { useCanonicalUrl } from '../../hooks/useCanonicalUrl';
 import { usePresenceHeartbeat } from '../../hooks/usePresence';
+import { usePageViews } from '../../hooks/usePageViews';
 import './AppShell.css';
 
 export default function AppShell() {
@@ -13,6 +14,7 @@ export default function AppShell() {
 
   useCanonicalUrl();
   usePresenceHeartbeat();
+  usePageViews();
 
   const openMenu = () => setIsMobileMenuOpen(true);
   const closeMenu = () => setIsMobileMenuOpen(false);
