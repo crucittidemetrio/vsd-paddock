@@ -12,3 +12,14 @@ export function buildResultsDriverMap(drivers) {
   });
   return map;
 }
+
+// EX VSD badge only for races held after the driver left the team: a race
+// run in VSD colours stays a VSD result. Same-day races count as VSD.
+// Without a removal date or race date, fall back to the current status.
+export function isExVsdAtRace(driver, raceDate) {
+  if (!driver?.is_ex_vsd) return false;
+  const left = driver.removed_at ? String(driver.removed_at).slice(0, 10) : '';
+  const day = raceDate ? String(raceDate).slice(0, 10) : '';
+  if (!left || !day) return true;
+  return day > left;
+}

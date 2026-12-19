@@ -5,6 +5,7 @@ import { useConsentSocialFlags } from '../../hooks/useConsent';
 import { resolvePhotoUrl } from '../../utils/driverPhotos';
 import Avatar from '../shared/Avatar';
 import { STORAGE } from '../../utils/constants';
+import { isExVsdAtRace } from '../../utils/resultsDriverMap';
 import './RaceResultsSection.css';
 
 const SESSION_LABELS = {
@@ -86,7 +87,7 @@ function ResultsTable({ results, sessionType, currentDriverId, drivers }) {
                   )}
                   <span>{getDriverName(r, drivers)}</span>
                   {isVsd && (() => {
-                    const isEx = drivers && drivers[r.driver_id]?.is_ex_vsd;
+                    const isEx = isExVsdAtRace(drivers?.[r.driver_id], r.set_date);
                     return isEx
                       ? <span className="rrs-vsd-tag rrs-vsd-tag--ex">EX VSD</span>
                       : <span className="rrs-vsd-tag">VSD</span>;
