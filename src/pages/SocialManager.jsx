@@ -25,6 +25,7 @@ import { useDrivers } from '../hooks/useRoster';
 import { useAuth } from '../hooks/useAuth';
 // eslint-disable-next-line no-unused-vars -- storyTopic: helper per lo Story Book ACI LMGT3, non ancora renderizzato in EditorialPlanView (vedi StoryPlanView più sotto). STORY_PILLARS invece è già usato in PILLAR_BY_ID e useStoryPlan.
 import { STORY_PILLARS, storyTopic } from '../utils/storyPillars';
+import DriverCardStudio from '../components/social/DriverCardStudio';
 import styles from './SocialManager.module.css';
 
 const PLATFORM_OPTIONS = [
@@ -120,6 +121,7 @@ const TABS = [
   { id: 'post', label: 'Post', icon: '✨' },
   { id: 'calendario', label: 'Calendario', icon: '📅' },
   { id: 'gallery', label: 'Media Gallery', icon: '🖼️' },
+  { id: 'figurine', label: 'Figurine piloti', icon: '🃏' },
   { id: 'metriche', label: 'Metriche', icon: '📈' },
 ];
 
@@ -267,6 +269,7 @@ export default function SocialManager() {
         {tab === 'gallery' && (
           <MediaGalleryView onUseInPost={handleUseMediaInPost} />
         )}
+        {tab === 'figurine' && <DriverCardStudio />}
         {tab === 'metriche' && <MetricsView metrics={metrics} metricsQuery={metricsQuery} />}
       </main>
     </div>
