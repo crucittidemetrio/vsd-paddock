@@ -73,7 +73,7 @@ export default function EraSeason3() {
 
       {/* ════ HERO ════ */}
       <section className={styles.hero}>
-        <div className={styles.heroEyebrow}>CAMPIONATO ESTERNO · IN CORSO</div>
+        <div className={styles.heroEyebrow}>CAMPIONATO ESTERNO · CONCLUSO</div>
         <h1 className={styles.heroTitle}>
           ERA
           <span className={styles.heroTitleAccent}> Season 3</span>
