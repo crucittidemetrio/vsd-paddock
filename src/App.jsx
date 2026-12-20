@@ -64,6 +64,7 @@ const AdminConsents = lazy(() => import('./pages/AdminConsents'));
 const AdminAuditLog = lazy(() => import('./pages/AdminAuditLog'));
 const AdminUsage = lazy(() => import('./pages/AdminUsage'));
 const AdminHealth = lazy(() => import('./pages/AdminHealth'));
+const AlboOro = lazy(() => import('./pages/AlboOro'));
 const AdminHome = lazy(() => import('./pages/AdminHome'));
 const Overview = lazy(() => import('./pages/Overview'));
 const AdminCandidates = lazy(() => import('./pages/AdminCandidates'));
@@ -136,6 +137,7 @@ export default function App() {
               <Route path="/media-kit" element={<MediaKit />} />
               <Route path="/setup" element={<Setup />} />
               <Route path="/roster" element={<Roster />} />
+              <Route path="/albo-oro" element={<AlboOro />} />
               <Route path="/roster/:driverId" element={<DriverProfile />} />
               <Route path="/race" element={<Race />} />
               <Route path="/race/:raceId" element={<RaceDetail />} />

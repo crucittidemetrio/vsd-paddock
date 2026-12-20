@@ -1,0 +1,60 @@
+.page { max-width: 1100px; margin: 0 auto; padding: var(--sp-6, 24px); }
+.hero { position: relative; padding: 28px 26px; border-radius: 18px; overflow: hidden; margin-bottom: 8px;
+  background: radial-gradient(circle at 12% 30%, rgba(246, 196, 83, .22), transparent 55%), linear-gradient(135deg, #111a33, #0a0f1e);
+  border: 1px solid rgba(246, 196, 83, .35); }
+.hero::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+  background: linear-gradient(90deg, #009246 0 33.3%, #f1f2f1 33.3% 66.6%, #ce2b37 66.6%); }
+.kicker { font-family: var(--font-mono, monospace); letter-spacing: .2em; text-transform: uppercase; color: #f6c453; font-size: .75rem; margin: 0; }
+.title { margin: .3rem 0 .4rem; font-size: 2.2rem; background: linear-gradient(180deg, #fff1c2, #f6c453 55%, #c08a1e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { color: var(--color-text-muted); max-width: 640px; margin: 0 0 14px; }
+.counters { display: flex; gap: 18px; flex-wrap: wrap; font-size: .9rem; color: var(--color-text-muted); }
+.counters b { color: #f6c453; font-size: 1.4rem; margin-right: 4px; }
+.staffBar { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.btn, .btnGhost, .rowBtn { border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: .85rem; border: 1px solid #f6c453; }
+.btn { background: #f6c453; color: #1a1205; font-weight: 700; }
+.btnGhost { background: transparent; color: #f6c453; }
+.rowBtn { margin-left: auto; padding: 2px 8px; font-size: .75rem; background: transparent; color: var(--color-text-muted); border-color: var(--color-border); }
+.note { color: var(--color-text-muted); }
+.error { color: var(--vsd-red); }
+.section { margin: 28px 0 12px; font-size: 1.15rem; }
+
+.champGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.champCard { text-align: center; padding: 20px 14px; border-radius: 16px; border: 1px solid rgba(246, 196, 83, .45);
+  background: radial-gradient(circle at 50% 0, rgba(246, 196, 83, .18), transparent 60%), #0d1428; }
+.champCard .avatar { box-shadow: 0 0 0 3px #f6c453, 0 0 22px rgba(246, 196, 83, .45); margin: 0 auto 10px; }
+.champName { font-weight: 800; font-size: 1.1rem; }
+.champWhat { color: #f6c453; font-weight: 700; margin-top: 4px; }
+.champMeta { color: var(--color-text-muted); font-size: .82rem; margin-top: 2px; }
+
+.avatar { display: inline-grid; place-items: center; border-radius: 50%; object-fit: cover; background: #0b1426; color: #f6c453; font-weight: 800; flex: none; }
+.driverLink { color: inherit; text-decoration: none; }
+.driverLink:hover { color: var(--vsd-cyan); }
+.ex { font-style: normal; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-dim);
+  border: 1px solid var(--color-border); border-radius: 999px; padding: 1px 7px; margin-left: 8px; vertical-align: middle; }
+
+.champList { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.board { border: 1px solid var(--color-border); border-radius: 14px; padding: 14px 16px; background: rgba(255, 255, 255, .02); }
+.boardTitle { margin: 0 0 10px; font-size: 1rem; }
+.boardTitle a { color: inherit; text-decoration: none; }
+.boardTitle a:hover { color: var(--vsd-cyan); }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border-radius: 10px; }
+.gold { background: rgba(246, 196, 83, .09); }
+.hidden { opacity: .4; }
+.medal { font-size: 1.3rem; width: 26px; text-align: center; }
+.rowName { font-weight: 600; }
+.rowClass { color: var(--color-text-muted); font-size: .8rem; }
+.rowNote { color: var(--color-text-dim); font-size: .78rem; width: 100%; padding-left: 72px; }
+
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; margin: 16px 0; padding: 16px;
+  border: 1px dashed rgba(246, 196, 83, .5); border-radius: 14px; }
+.form label { display: grid; gap: 4px; font-size: .8rem; color: var(--color-text-muted); }
+.form input, .form select { background: #0b1426; color: var(--color-text, #e8f1ff); border: 1px solid var(--color-border); border-radius: 8px; padding: 7px 9px; font-size: .9rem; }
+.wide { grid-column: 1 / -1; }
+.formActions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+@media (max-width: 600px) {
+  .title { font-size: 1.7rem; }
+  .champList { grid-template-columns: 1fr; }
+  .rowNote { padding-left: 0; }
+}

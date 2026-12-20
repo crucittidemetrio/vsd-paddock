@@ -59,6 +59,7 @@ const P = {
 const BY_ROUTE = {
   '/': 'home',
   '/roster': 'users',
+  '/albo-oro': 'medal',
   '/joinus': 'userPlus',
   '/media-kit': 'image',
   '/overview': 'grid',

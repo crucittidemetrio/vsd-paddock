@@ -14,6 +14,7 @@ export const NAV_GROUPS = [
     key: 'team', label: 'Il team', defaultOpen: true,
     items: [
       { to: '/roster', label: LABELS.nav_roster, icon: '◢' },
+      { to: '/albo-oro', label: "Albo d'oro", icon: '♕' },
       { to: '/joinus', label: 'Unisciti a noi', icon: '⊕' },
       { to: '/media-kit', label: 'Media Kit', icon: '▤' },
     ],
