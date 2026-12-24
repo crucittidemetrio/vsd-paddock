@@ -8,6 +8,9 @@ import {
   buildProgress, computeSessionMetrics, formatLapMs, gapPct, parseLapList, planWeek,
 } from '../utils/trainingMetrics';
 import TrainingCharts from './TrainingCharts';
+import TrainingImport from './TrainingImport';
+import TrainingStints from './TrainingStints';
+import HypercarProgram from './HypercarProgram';
 import styles from './TrainingLog.module.css';
 
 const KINDS = [
@@ -15,6 +18,7 @@ const KINDS = [
   { id: 'drill', label: 'Esercizio mirato' },
   { id: 'time_attack', label: 'Time attack' },
   { id: 'long_run', label: 'Long run' },
+  { id: 'race', label: 'Gara' },
   { id: 'other', label: 'Altro' },
 ];
 const KIND_LABEL = Object.fromEntries(KINDS.map(k => [k.id, k.label]));
@@ -88,6 +92,10 @@ export default function TrainingLog({ sim, tracks }) {
   const sessions = useMemo(
     () => (data?.sessions || []).filter(s => s.sim === sim),
     [data?.sessions, sim],
+  );
+  const importedKeys = useMemo(
+    () => new Set((data?.sessions || []).map(s => s.telemetry?.import_key).filter(Boolean)),
+    [data?.sessions],
   );
   const progress = useMemo(() => buildProgress(sessions), [sessions]);
   // Reference per (sim, track, car): fastest lap of the other pilots + own best
@@ -208,6 +216,17 @@ export default function TrainingLog({ sim, tracks }) {
         )}
       </section>
 
+      {sim === 'LMU' && <HypercarProgram week={week} />}
+
+      {sim === 'LMU' && !readOnly && (
+        <TrainingImport
+          tracks={sortedTracks}
+          cars={cars}
+          planStart={profile.plan_start}
+          importedKeys={importedKeys}
+        />
+      )}
+
       {!readOnly && (
         <form className={styles.card} onSubmit={handleSubmit}>
           <div className={styles.cardTitle}>{form.id ? 'Modifica sessione' : 'Nuova sessione'} · {sim}</div>
@@ -315,6 +334,13 @@ export default function TrainingLog({ sim, tracks }) {
                 sessions={activeCombo.sessions}
                 reference={refFor(activeCombo)}
                 targetPct={profile.target_pct}
+              />
+            )}
+            {activeCombo && (
+              <TrainingStints
+                key={`stints-${comboKey(activeCombo)}`}
+                sessions={activeCombo.sessions}
+                lengthKm={tracks.find(t => t.track_id === activeCombo.track_id)?.length_km}
               />
             )}
           </>

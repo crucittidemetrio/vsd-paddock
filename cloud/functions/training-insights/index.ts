@@ -77,7 +77,7 @@ function parseDate(value: unknown): Date | null {
 
 
 const LOG_SIMS = ['LMU', 'ACE', 'IRC'];
-const LOG_KINDS = ['baseline', 'drill', 'time_attack', 'long_run', 'other'];
+const LOG_KINDS = ['baseline', 'drill', 'time_attack', 'long_run', 'race', 'other'];
 const MIN_LAP_MS = 20_000;
 const MAX_LAP_MS = 1_200_000;
 const MAX_LAPS_PER_SESSION = 500;
@@ -118,6 +118,45 @@ function cleanText(v: unknown, max = 2000): string | null {
   return t ? t.slice(0, max) : null;
 }
 
+// Stint riepilogato dal plugin SimHub VSD Hybrid (schema 042). Si salvano
+// solo i campi noti, come numeri: il client non è fonte di verità.
+const MAX_LOCKS = 3000;
+const LAP_FIELDS = ['n', 'ms', 'soc_start', 'soc_end', 'soc_min', 'soc_max', 'nrg', 'fuel', 'map_start', 'map_end', 'bias', 'tc', 'track_temp', 'wet'];
+const LOCK_FIELDS = ['lap', 'm', 'kmh', 's', 'brake'];
+
+function pickNumbers(row: any, fields: string[]): Record<string, number | null> {
+  const out: Record<string, number | null> = {};
+  for (const f of fields) {
+    const n = row?.[f] === null || row?.[f] === undefined ? NaN : Number(row[f]);
+    out[f] = Number.isFinite(n) ? n : null;
+  }
+  return out;
+}
+
+function cleanTelemetry(t: any): { error?: string; value?: any } {
+  if (!t || typeof t !== 'object') return { error: 'Dati dello stint non validi' };
+  const key = String(t.import_key || '');
+  if (!/^\d{8}_\d{6}$/.test(key)) return { error: 'Identificativo dello stint non valido' };
+  const laps = Array.isArray(t.laps) ? t.laps : [];
+  const locks = Array.isArray(t.locks) ? t.locks : [];
+  if (!laps.length || laps.length > MAX_LAPS_PER_SESSION) return { error: 'Numero di giri dello stint non valido' };
+  if (locks.length > MAX_LOCKS) return { error: 'Troppi bloccaggi nello stint' };
+  return {
+    value: {
+      v: 1,
+      import_key: key,
+      raw_track: cleanText(t.raw_track, 120),
+      raw_car: cleanText(t.raw_car, 120),
+      has_locks: Boolean(t.has_locks),
+      laps: laps.map((l: any) => ({
+        ...pickNumbers(l, LAP_FIELDS),
+        complete: l?.complete === true, valid: l?.valid === true, pit: l?.pit === true,
+      })),
+      locks: locks.map((l: any) => ({ ...pickNumbers(l, LOCK_FIELDS), axle: l?.axle === 'R' ? 'R' : 'F' })),
+    },
+  };
+}
+
 function validateLogInput(input: any): { error?: string; value?: any } {
   const sim = String(input?.sim || '').toUpperCase();
   if (!LOG_SIMS.includes(sim)) return { error: 'Simulatore non valido' };
@@ -152,8 +191,18 @@ function validateLogInput(input: any): { error?: string; value?: any } {
     if (!Number.isFinite(week) || week < 1 || week > 12) return { error: 'Settimana piano non valida (1-12)' };
   }
 
+  // Assente quando si modifica una sessione dal modulo: in quel caso la
+  // colonna non va toccata, altrimenti si perderebbe lo stint importato.
+  let telemetry: any;
+  if (input?.telemetry !== undefined && input?.telemetry !== null) {
+    const t = cleanTelemetry(input.telemetry);
+    if (t.error) return { error: t.error };
+    telemetry = t.value;
+  }
+
   return {
     value: {
+      ...(telemetry ? { telemetry } : {}),
       sim,
       track_id: trackId,
       car_id: cleanText(input?.car_id, 120),
@@ -285,6 +334,7 @@ async function handleLogAction(action: string, payload: any, me: any) {
       .insert({ ...row, team_id: me.team_id, driver_id: me.id })
       .select()
       .single();
+    if (error?.code === '23505') return json({ ok: false, error: 'Stint già importato' }, 409);
     if (error) return json({ ok: false, error: error.message }, 400);
     return json({ ok: true, data });
   }
