@@ -194,7 +194,7 @@ function StatRow({ label, valA, valB, lowerIsBetter }) {
 
 // ─── main page ─────────────────────────────────────────────
 
-export default function Compare() {
+export default function Compare({ embedded = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const aId = searchParams.get('a') || '';
   const bId = searchParams.get('b') || '';
@@ -251,11 +251,11 @@ export default function Compare() {
 
   return (
     <div className="page">
-      <div className="page-header">
+      {!embedded && <div className="page-header">
         <div className="page-eyebrow">STATISTICHE</div>
         <h1 className="page-title">Confronto Piloti</h1>
         <p className="page-sub">Seleziona due piloti per confrontarne le statistiche</p>
-      </div>
+      </div>}
 
       {/* ── Selettori ── */}
       <div className="cmp-selectors">

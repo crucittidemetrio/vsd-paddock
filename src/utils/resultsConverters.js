@@ -48,6 +48,73 @@ export function convertAceNative(d, { carClass = 'GT3' } = {}) {
   };
 }
 
+// ── Risultati XML dei server LMU / rFactor 2 (24/12/2026) ──
+// <rFactorXML><RaceResults> con <TrackVenue>, <DateTime>/<TimeString> e una
+// sessione <Race> o <Qualify> piena di <Driver>. Convertiti nello stesso
+// formato LMU [{carClass, result}] (tempi in millisecondi).
+export function isLmuXml(text) {
+  return typeof text === 'string' && /<rFactorXML|<RaceResults/i.test(text.slice(0, 4000));
+}
+
+export function convertLmuXml(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.querySelector('parsererror')) throw new Error('XML non leggibile');
+  const rr = doc.querySelector('RaceResults');
+  if (!rr) throw new Error('XML senza <RaceResults>');
+  const txt = (el, tag) => el.querySelector(`:scope > ${tag}`)?.textContent?.trim() ?? '';
+  const num = (el, tag) => { const v = parseFloat(txt(el, tag)); return Number.isFinite(v) ? v : 0; };
+  const session = rr.querySelector(':scope > Race') || rr.querySelector(':scope > Qualify') || rr.querySelector(':scope > Qualify1');
+  if (!session) throw new Error('XML senza sessione di gara o qualifica');
+  const isRace = session.tagName === 'Race';
+  const byClass = new Map();
+  for (const d of session.querySelectorAll(':scope > Driver')) {
+    const cls = txt(d, 'CarClass') || 'Unknown';
+    const laps = num(d, 'Laps');
+    const status = txt(d, 'FinishStatus');
+    const row = {
+      id: txt(d, 'Name'),
+      carNum: txt(d, 'CarNumber') || null,
+      car: txt(d, 'VehicleName') || txt(d, 'CarType'),
+      totalLaps: laps,
+      bestLap: Math.round(num(d, 'BestLapTime') * 1000) || 0,
+      _classPos: num(d, 'ClassPosition') || num(d, 'Position') || 999,
+    };
+    if (isRace) {
+      Object.assign(row, {
+        totalTime: Math.round(num(d, 'FinishTime') * 1000) || 0,
+        pointsGiven: 0, penaltyPoints: null, pointTotal: 0,
+        dns: laps === 0,
+        dnf: laps > 0 && /DNF|DQ/i.test(status),
+      });
+    }
+    if (!byClass.has(cls)) byClass.set(cls, []);
+    byClass.get(cls).push(row);
+  }
+  const data = [...byClass.entries()].map(([carClass, rows]) => {
+    const result = isRace
+      ? rows.sort((a, b) => a._classPos - b._classPos).map((r, i) => { const { _classPos: _cp, ...x } = r; return { position: i + 1, ...x }; })
+      : rows.filter(r => r.totalLaps > 0).sort((a, b) => (a.bestLap || 9e9) - (b.bestLap || 9e9)).map(({ _classPos: _cp, ...x }) => x);
+    return { carClass, result };
+  });
+  const ts = num(rr, 'DateTime');
+  return {
+    data,
+    info: {
+      track: [txt(rr, 'TrackVenue'), txt(rr, 'TrackCourse')].filter(Boolean).join(' · '),
+      date: ts ? new Date(ts * 1000).toISOString().slice(0, 10) : (txt(rr, 'TimeString').slice(0, 10).replace(/\//g, '-') || null),
+      session: isRace ? 'race' : 'qualifying',
+    },
+  };
+}
+
+/** Suffisso di classe suggerito dal nome file (server/split dei campionati). */
+export function suggestClassSuffix(fileName = '') {
+  const m = fileName.toUpperCase().match(/PLATINUM|(?<![A-Z])PLA(?![A-Z])|GOLD|SILVER|BRONZE|(?<![A-Z])PRO-?AM(?![A-Z])|(?<![A-Z])PRO(?![A-Z])|(?<![A-Z])AM(?![A-Z])/);
+  if (!m) return '';
+  const t = m[0].replace('-', '');
+  return { PLA: 'PLATINUM', PROAM: 'PRO/AM' }[t] || t;
+}
+
 /** True se nessun risultato di gara ha punti nel file. */
 export function hasNoPoints(lmu) {
   return lmu.every(g => (g.result || []).every(r => !Number(r.pointsGiven) && !Number(r.pointTotal)));

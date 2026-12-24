@@ -44,11 +44,9 @@ export const NAV_GROUPS = [
     key: 'prestazioni', label: 'Prestazioni',
     items: [
       { to: '/laps', label: LABELS.nav_laps, icon: '◈' },
-      { to: '/compare', label: 'Confronto piloti', icon: '⚖' },
+      { to: '/analisi', label: 'Il mio passo', icon: '⏱' },
       { to: '/records', label: 'Muro dei Record', icon: '✪', req: 'pilot' },
       { to: '/academy', label: 'Punti Merito', icon: '◇', req: 'pilot' },
-      { to: '/pace-analysis', label: 'Analisi di Passo', icon: '⏱', req: 'pilot' },
-      { to: '/training', label: LABELS.nav_training, icon: '◆', req: 'pilot' },
       { to: '/recap', label: 'Season Recap', icon: '✦', req: 'pilot' },
     ],
   },

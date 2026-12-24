@@ -21,7 +21,7 @@ function subCopy(sim) {
   return 'Panoramica calcolata dai giri già presenti in Best Laps (solo prova e time trial) e registro delle tue sessioni. I dati sono personali: ogni pilota vede solo i propri.';
 }
 
-export default function Training() {
+export default function Training({ embedded = false }) {
   const [activeSim, setActiveSim] = useState(SIM_LIST[0]?.id || 'LMU');
   const [view, setView] = useState('overview'); // 'overview' | 'log'
   const [expandedDriverId, setExpandedDriverId] = useState(null);
@@ -50,11 +50,11 @@ export default function Training() {
 
   return (
     <div className={`${styles.container} ${view === 'log' ? styles.containerWide : ''}`}>
-      <header className={styles.header}>
+      {!embedded ? <header className={styles.header}>
         <div className={styles.eyebrow}>TRAINING · {activeSim}</div>
         <h1 className={styles.title}>Allenamento</h1>
         <p className={styles.sub}>{subCopy(activeSim)}</p>
-      </header>
+      </header> : <p className={styles.sub}>{subCopy(activeSim)}</p>}
 
       <div className={styles.tabs}>
         {SIM_LIST.map(s => (

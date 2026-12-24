@@ -86,7 +86,7 @@ function fmtSpeed(kmh) {
   return kmh == null ? '—' : `${Math.round(kmh)} km/h`;
 }
 
-export default function PaceAnalysis() {
+export default function PaceAnalysis({ embedded = false }) {
   usePageMeta({
     title: 'Analisi di Passo — Virtual Sim Driver',
     description: 'Analisi di passo, gomme e carburante da dati per-giro importati da SimHub.',
@@ -124,14 +124,14 @@ export default function PaceAnalysis() {
   return (
     <div className={styles.pageWrap}>
      <div className={styles.container}>
-      <header className={styles.header}>
+      {!embedded && <header className={styles.header}>
         <div className={styles.eyebrow}>ANALISI</div>
         <h1 className={styles.title}>Analisi di Passo</h1>
         <p className={styles.sub}>
           Dati per-giro importati da SimHub (tempo sul giro, settori, velocità, temperature,
           carburante) — una sessione alla volta, upload manuale a fine sessione dallo staff.
         </p>
-      </header>
+      </header>}
 
       <section className={styles.selectorRow}>
         <label className={styles.selectorLabel}>Sessione</label>

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import UpdateBanner from './components/shared/UpdateBanner';
 import AppShell from './components/layout/AppShell';
@@ -32,7 +32,6 @@ const DriverProfile       = lazy(() => import('./pages/DriverProfile'));
 const RaceDetail          = lazy(() => import('./pages/RaceDetail'));
 const Reports             = lazy(() => import('./pages/Reports'));
 const LapsDrilldown       = lazy(() => import('./pages/LapsDrilldown'));
-const Training            = lazy(() => import('./pages/Training'));
 const FuelEnergy          = lazy(() => import('./pages/FuelEnergy'));
 const Academy             = lazy(() => import('./pages/Academy'));
 const Endurance           = lazy(() => import('./pages/Endurance'));
@@ -42,7 +41,6 @@ const Reclami             = lazy(() => import('./pages/Reclami'));
 const ChampionshipDetail  = lazy(() => import('./pages/ChampionshipDetail'));
 const AdminImportResults  = lazy(() => import('./pages/AdminImportResults'));
 const AdminImportLapData  = lazy(() => import('./pages/AdminImportLapData'));
-const PaceAnalysis        = lazy(() => import('./pages/PaceAnalysis'));
 const PitWall             = lazy(() => import('./pages/PitWall'));
 const PitWallLive         = lazy(() => import('./pages/PitWallLive'));
 const AdminImportStandings= lazy(() => import('./pages/AdminImportStandings'));
@@ -56,7 +54,6 @@ const SeasonRecap = lazy(() => import('./pages/SeasonRecap'));
 const TeamRecords = lazy(() => import('./pages/TeamRecords'));
 const StintPlanner        = lazy(() => import('./pages/StintPlanner'));
 const AdminRaces = lazy(() => import('./pages/AdminRaces'));
-const Compare    = lazy(() => import('./pages/Compare'));
 const Privacy     = lazy(() => import('./pages/Privacy'));
 const Terms       = lazy(() => import('./pages/Terms'));
 const ConsentForm = lazy(() => import('./pages/ConsentForm'));
@@ -65,6 +62,7 @@ const AdminAuditLog = lazy(() => import('./pages/AdminAuditLog'));
 const AdminUsage = lazy(() => import('./pages/AdminUsage'));
 const AdminHealth = lazy(() => import('./pages/AdminHealth'));
 const AlboOro = lazy(() => import('./pages/AlboOro'));
+const Analisi = lazy(() => import('./pages/Analisi'));
 const AdminHome = lazy(() => import('./pages/AdminHome'));
 const Overview = lazy(() => import('./pages/Overview'));
 const AdminCandidates = lazy(() => import('./pages/AdminCandidates'));
@@ -103,6 +101,15 @@ function PageLoader() {
       Caricamento…
     </div>
   );
+}
+
+// Vecchi indirizzi di Analisi di Passo / Confronto / Allenamento (24/12/2026):
+// portano alla pagina unica "Il mio passo" mantenendo i parametri (es. ?a=&b=).
+function LegacyAnalisi({ vista }) {
+  const loc = useLocation();
+  const p = new URLSearchParams(loc.search);
+  p.set('vista', vista);
+  return <Navigate to={`/analisi?${p}`} replace />;
 }
 
 export default function App() {
@@ -154,7 +161,8 @@ export default function App() {
               <Route path="/clash-of-classes" element={<ClashOfClasses />} />
               <Route path="/aci-lmgt3-challenge" element={<AciLmgt3Challenge />} />
               <Route path="/era-season-3" element={<EraSeason3 />} />
-              <Route path="/compare" element={<Compare />} />
+              <Route path="/analisi" element={<Analisi />} />
+              <Route path="/compare" element={<LegacyAnalisi vista="confronto" />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/lab" element={<Lab />} />
@@ -177,14 +185,7 @@ export default function App() {
                   </RequireTier>
                 }
               />
-              <Route
-                path="/pace-analysis"
-                element={
-                  <RequireTier minTier="pilot_vsd" fallback={<LoginPrompt feature="l'Analisi di Passo" />}>
-                    <PaceAnalysis />
-                  </RequireTier>
-                }
-              />
+              <Route path="/pace-analysis" element={<LegacyAnalisi vista="passo" />} />
               <Route
                 path="/pitwall"
                 element={
@@ -201,14 +202,7 @@ export default function App() {
                   </RequireTier>
                 }
               />
-              <Route
-                path="/training"
-                element={
-                  <RequireTier minTier="pilot_vsd" fallback={<LoginPrompt feature="il modulo Training" />}>
-                    <Training />
-                  </RequireTier>
-                }
-              />
+              <Route path="/training" element={<LegacyAnalisi vista="allenamento" />} />
               <Route
                 path="/academy"
                 element={

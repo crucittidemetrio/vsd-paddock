@@ -78,6 +78,7 @@ const BY_ROUTE = {
   '/records': 'star',
   '/academy': 'medal',
   '/pace-analysis': 'trend',
+  '/analisi': 'trend',
   '/training': 'dumbbell',
   '/recap': 'spark',
   '/team-sessions': 'headset',
