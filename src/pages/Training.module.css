@@ -4,6 +4,9 @@
   padding: 32px 24px 80px;
 }
 
+/* Log and progress: charts and tables need the whole content area. */
+.containerWide { max-width: 1480px; }
+
 .header {
   margin-bottom: 24px;
   padding-bottom: 20px;

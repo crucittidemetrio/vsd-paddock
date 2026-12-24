@@ -8,7 +8,7 @@ import { GOALS, batteryRows, importedSessions, lockZones, stintSummary } from '.
 import styles from './TrainingStints.module.css';
 
 const fmt = (v, digits = 1) => (v == null ? '—' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
-const AXIS = { fill: 'rgba(255,255,255,0.6)', fontSize: 11 };
+const AXIS = { fill: 'rgba(255,255,255,0.6)', fontSize: 13 };
 const TOOLTIP = { background: '#0a0e17', border: '1px solid rgba(255,255,255,0.15)' };
 
 const goalClass = (value, goal) => (value == null ? '' : value <= goal ? styles.ok : styles.todo);
@@ -110,6 +110,14 @@ export default function TrainingStints({ sessions, lengthKm }) {
               </div>
             )}
             <LockMap zones={zones} labels={labels} lengthM={lengthM} />
+          </>
+        )}
+      </div>
+
+      <div className={styles.pair}>
+        {zones.length > 0 && (
+          <div className={styles.block}>
+            <div className={styles.blockTitle}>Staccate, dalla peggiore</div>
             <div className={styles.tableScroll}>
               <table className={styles.data}>
                 <thead>
@@ -138,65 +146,67 @@ export default function TrainingStints({ sessions, lengthKm }) {
             <div className={styles.hint}>
               Velocità e pressione del freno sono quelle al momento del bloccaggio. Più bloccaggi nella stessa staccata contano uno.
             </div>
-          </>
+          </div>
+        )}
+
+        {last.hybrid && battery.length > 1 && (
+          <div className={styles.block}>
+            <div className={styles.blockTitle}>Batteria giro per giro, ultimo stint</div>
+            <ResponsiveContainer width="100%" height={320}>
+              <ComposedChart data={battery} margin={{ top: 8, right: 16, bottom: 0, left: -12 }}>
+                <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                <ReferenceArea y1={GOALS.socLow} y2={GOALS.socHigh} fill="#3b8bff" fillOpacity={0.1} />
+                <XAxis dataKey="lap" tick={AXIS} />
+                <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={AXIS} unit="%" />
+                <Tooltip contentStyle={TOOLTIP} labelFormatter={(l) => `Giro ${l}`}
+                  formatter={(v, name) => (Array.isArray(v) ? [`${fmt(v[0], 0)}–${fmt(v[1], 0)}%`, name] : [name === 'Mappa' ? v : `${fmt(v, 0)}%`, name])} />
+                <Area dataKey="range" name="Minimo e massimo" stroke="none" fill="#00d4ff" fillOpacity={0.18} isAnimationActive={false} />
+                <Line dataKey="end" name="A fine giro" stroke="#00d4ff" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
         )}
       </div>
 
-      {last.hybrid && battery.length > 1 && (
+      <div className={styles.pair}>
         <div className={styles.block}>
-          <div className={styles.blockTitle}>Batteria giro per giro, ultimo stint</div>
-          <ResponsiveContainer width="100%" height={200}>
-            <ComposedChart data={battery} margin={{ top: 8, right: 16, bottom: 0, left: -12 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-              <ReferenceArea y1={GOALS.socLow} y2={GOALS.socHigh} fill="#3b8bff" fillOpacity={0.1} />
-              <XAxis dataKey="lap" tick={AXIS} />
-              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={AXIS} unit="%" />
-              <Tooltip contentStyle={TOOLTIP} labelFormatter={(l) => `Giro ${l}`}
-                formatter={(v, name) => (Array.isArray(v) ? [`${fmt(v[0], 0)}–${fmt(v[1], 0)}%`, name] : [name === 'Mappa' ? v : `${fmt(v, 0)}%`, name])} />
-              <Area dataKey="range" name="Minimo e massimo" stroke="none" fill="#00d4ff" fillOpacity={0.18} isAnimationActive={false} />
-              <Line dataKey="end" name="A fine giro" stroke="#00d4ff" strokeWidth={2} dot={false} isAnimationActive={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
+          <div className={styles.blockTitle}>Scheda auto e pista, dai tuoi stint</div>
+          <dl className={styles.sheet}>
+            <div><dt>NRG al giro</dt><dd>{fmt(last.nrg, 2)}%</dd></div>
+            <div><dt>Giri con NRG pieno</dt><dd>{last.nrg_laps ?? '—'}</dd></div>
+            <div><dt>Benzina al giro</dt><dd>{fmt(last.fuel, 2)} l</dd></div>
+            <div><dt>Mappa più usata</dt><dd>{last.hybrid ? last.map ?? '—' : '—'}</dd></div>
+            <div><dt>Bias anteriore</dt><dd>{fmt(last.bias)}%</dd></div>
+            <div><dt>TC</dt><dd>{last.tc ?? '—'}</dd></div>
+            <div><dt>Asfalto</dt><dd>{fmt(last.track_temp, 0)} °C{last.wet > 5 ? ', bagnato' : ''}</dd></div>
+          </dl>
+          <div className={styles.hint}>Valori dell’ultimo stint, {formatDate(last.date)}.</div>
         </div>
-      )}
 
-      <div className={styles.block}>
-        <div className={styles.blockTitle}>Scheda auto e pista, dai tuoi stint</div>
-        <dl className={styles.sheet}>
-          <div><dt>NRG al giro</dt><dd>{fmt(last.nrg, 2)}%</dd></div>
-          <div><dt>Giri con NRG pieno</dt><dd>{last.nrg_laps ?? '—'}</dd></div>
-          <div><dt>Benzina al giro</dt><dd>{fmt(last.fuel, 2)} l</dd></div>
-          <div><dt>Mappa più usata</dt><dd>{last.hybrid ? last.map ?? '—' : '—'}</dd></div>
-          <div><dt>Bias anteriore</dt><dd>{fmt(last.bias)}%</dd></div>
-          <div><dt>TC</dt><dd>{last.tc ?? '—'}</dd></div>
-          <div><dt>Asfalto</dt><dd>{fmt(last.track_temp, 0)} °C{last.wet > 5 ? ', bagnato' : ''}</dd></div>
-        </dl>
-        <div className={styles.hint}>Valori dell’ultimo stint, {formatDate(last.date)}.</div>
-      </div>
-
-      {rows.length > 1 && (
-        <div className={styles.block}>
-          <div className={styles.blockTitle}>Andamento</div>
-          <div className={styles.tableScroll}>
-            <table className={styles.data}>
-              <thead><tr><th>Data</th><th>Giri</th><th>Migliore</th><th>Tipico</th><th>Scarto</th><th>Blocc./giro</th><th>Batteria</th></tr></thead>
-              <tbody>
-                {[...rows].reverse().map((r) => (
-                  <tr key={r.id}>
-                    <td>{formatDate(r.date)}</td>
-                    <td>{r.laps}</td>
-                    <td>{formatLapMs(r.best_ms)}</td>
-                    <td>{formatLapMs(r.typical_ms)}</td>
-                    <td className={goalClass(r.gap_s, GOALS.gapToBestS)}>{fmt(r.gap_s)} s</td>
-                    <td className={goalClass(r.locks_per_lap, GOALS.locksPerLap)}>{fmt(r.locks_per_lap)}</td>
-                    <td>{r.hybrid ? `${fmt(r.soc_min, 0)}–${fmt(r.soc_max, 0)}%` : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {rows.length > 1 && (
+          <div className={styles.block}>
+            <div className={styles.blockTitle}>Andamento</div>
+            <div className={styles.tableScroll}>
+              <table className={styles.data}>
+                <thead><tr><th>Data</th><th>Giri</th><th>Migliore</th><th>Tipico</th><th>Scarto</th><th>Blocc./giro</th><th>Batteria</th></tr></thead>
+                <tbody>
+                  {[...rows].reverse().map((r) => (
+                    <tr key={r.id}>
+                      <td>{formatDate(r.date)}</td>
+                      <td>{r.laps}</td>
+                      <td>{formatLapMs(r.best_ms)}</td>
+                      <td>{formatLapMs(r.typical_ms)}</td>
+                      <td className={goalClass(r.gap_s, GOALS.gapToBestS)}>{fmt(r.gap_s)} s</td>
+                      <td className={goalClass(r.locks_per_lap, GOALS.locksPerLap)}>{fmt(r.locks_per_lap)}</td>
+                      <td>{r.hybrid ? `${fmt(r.soc_min, 0)}–${fmt(r.soc_max, 0)}%` : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

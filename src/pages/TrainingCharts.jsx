@@ -13,12 +13,12 @@ const COLORS = {
   record: '#ef3340',
   pb: '#3ddc84',
   target: '#b388ff',
-  muted: 'rgba(255,255,255,0.5)',
+  muted: 'rgba(255,255,255,0.65)',
 };
 // Oldest -> newest: older sessions fade, the latest one is solid.
 const OVERLAY_COLORS = ['rgba(255,255,255,0.35)', 'rgba(255,191,63,0.6)', 'rgba(0,212,255,0.65)', '#00d4ff'];
 
-const AXIS = { fill: COLORS.muted, fontSize: 11 };
+const AXIS = { fill: COLORS.muted, fontSize: 12 };
 const TOOLTIP = { background: '#0a0e17', border: '1px solid rgba(255,255,255,0.15)' };
 const MARGIN = { top: 8, right: 16, bottom: 0, left: 0 };
 
@@ -102,7 +102,7 @@ export default function TrainingCharts({ sessions, reference, targetPct }) {
       )}
 
       <Card title="Andamento tra sessioni" hint="Best e mediana dei 5 migliori giri, con record squadra, PB e obiettivo.">
-        <ResponsiveContainer width="100%" height={230}>
+        <ResponsiveContainer width="100%" height={280}>
           <LineChart data={trend} margin={MARGIN}>
             <CartesianGrid stroke="rgba(255,255,255,0.08)" />
             <XAxis dataKey="label" tick={AXIS} />
@@ -117,7 +117,7 @@ export default function TrainingCharts({ sessions, reference, targetPct }) {
 
       {refMs != null && (
         <Card title="Gap dal record squadra (%)" hint="Scende verso lo 0: l'obiettivo del piano è la linea viola.">
-          <ResponsiveContainer width="100%" height={200}>
+          <ResponsiveContainer width="100%" height={280}>
             <LineChart data={trend} margin={MARGIN}>
               <CartesianGrid stroke="rgba(255,255,255,0.08)" />
               <XAxis dataKey="label" tick={AXIS} />
@@ -133,10 +133,10 @@ export default function TrainingCharts({ sessions, reference, targetPct }) {
 
       {overlay.series.length > 0 && overlay.rows.length > 1 && (
         <Card title="Ritmo dei giri migliori" hint="I 10 giri più veloci di ogni sessione, dal migliore al decimo. Se tutta la curva scende, il ritmo è migliorato davvero, non solo il best.">
-          <ResponsiveContainer width="100%" height={230}>
+          <ResponsiveContainer width="100%" height={280}>
             <LineChart data={overlay.rows} margin={MARGIN}>
               <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-              <XAxis dataKey="rank" tick={AXIS} label={{ value: 'giro (dal più veloce)', fill: COLORS.muted, fontSize: 10, position: 'insideBottom', offset: -2 }} height={34} />
+              <XAxis dataKey="rank" tick={AXIS} label={{ value: 'giro (dal più veloce)', fill: COLORS.muted, fontSize: 12, position: 'insideBottom', offset: 4 }} height={42} />
               <YAxis
                 domain={lapDomain([
                   ...overlay.rows.flatMap(r => overlay.series.map(s => r[s.key])), refMs, goalMs,
@@ -172,7 +172,7 @@ export default function TrainingCharts({ sessions, reference, targetPct }) {
           </select>
         </label>
         {lapRows.length > 1 ? (
-          <ResponsiveContainer width="100%" height={220}>
+          <ResponsiveContainer width="100%" height={280}>
             <LineChart data={lapRows} margin={MARGIN}>
               <CartesianGrid stroke="rgba(255,255,255,0.08)" />
               <XAxis dataKey="lap" tick={AXIS} />
@@ -195,7 +195,7 @@ export default function TrainingCharts({ sessions, reference, targetPct }) {
 
       {multi && (
         <Card title="Costanza e qualità" hint="σ dei 10 migliori giri (soglia 0,6 s, 0,4 s da sett. 9) e % di giri validi (minimo 85%).">
-          <ResponsiveContainer width="100%" height={200}>
+          <ResponsiveContainer width="100%" height={280}>
             <LineChart data={trend} margin={{ ...MARGIN, right: 8 }}>
               <CartesianGrid stroke="rgba(255,255,255,0.08)" />
               <XAxis dataKey="label" tick={AXIS} />
