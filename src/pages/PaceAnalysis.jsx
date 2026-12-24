@@ -178,19 +178,19 @@ export default function PaceAnalysis() {
                 Solo giri puliti (esclude pit-lane/yellow)
               </label>
             </div>
-            <ResponsiveContainer width="100%" height={280}>
+            <ResponsiveContainer width="100%" height={380}>
               <LineChart data={paceSeries} margin={{ top: 8, right: 20, left: 0, bottom: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
                 <XAxis
                   dataKey="lap_number"
-                  stroke="rgba(255,255,255,0.4)"
-                  fontSize={11}
-                  label={{ value: 'Giro', position: 'insideBottom', offset: -2, fill: 'rgba(255,255,255,0.4)', fontSize: 11 }}
+                  stroke="rgba(255,255,255,0.65)"
+                  fontSize={13}
+                  label={{ value: 'Giro', position: 'insideBottom', offset: -2, fill: 'rgba(255,255,255,0.65)', fontSize: 13 }}
                 />
                 <YAxis
-                  stroke="rgba(255,255,255,0.4)"
-                  fontSize={11}
-                  width={56}
+                  stroke="rgba(255,255,255,0.65)"
+                  fontSize={13}
+                  width={70}
                   domain={['dataMin - 1', 'dataMax + 1']}
                   tickFormatter={(v) => fmtLapTime(v * 1000)}
                 />
@@ -200,7 +200,7 @@ export default function PaceAnalysis() {
                   labelFormatter={(l) => `Giro ${l}`}
                   formatter={(value, name) => [fmtLapTime(value * 1000), name]}
                 />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 6 }} />
+                <Legend wrapperStyle={{ fontSize: 13, paddingTop: 6 }} />
                 {drivers.map((d, i) => (
                   <Line
                     key={d}
@@ -274,18 +274,18 @@ export default function PaceAnalysis() {
                 </select>
               )}
             </div>
-            <ResponsiveContainer width="100%" height={220}>
+            <ResponsiveContainer width="100%" height={300}>
               <LineChart data={trendSeries} margin={{ top: 8, right: 20, left: 0, bottom: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="lap_number" stroke="rgba(255,255,255,0.4)" fontSize={11} />
-                <YAxis yAxisId="fuel" stroke="#00d4ff" fontSize={11} width={46} tickFormatter={(v) => `${v}L`} />
-                <YAxis yAxisId="temp" orientation="right" stroke="#f5a623" fontSize={11} width={42} tickFormatter={(v) => `${v}°`} />
+                <XAxis dataKey="lap_number" stroke="rgba(255,255,255,0.65)" fontSize={13} />
+                <YAxis yAxisId="fuel" stroke="#00d4ff" fontSize={13} width={46} tickFormatter={(v) => `${v}L`} />
+                <YAxis yAxisId="temp" orientation="right" stroke="#f5a623" fontSize={13} width={42} tickFormatter={(v) => `${v}°`} />
                 <Tooltip
                   contentStyle={{ background: '#0a0e1a', border: '1px solid rgba(0,212,255,0.3)', borderRadius: 6, fontSize: 12 }}
                   labelStyle={{ color: '#00d4ff', fontFamily: 'monospace' }}
                   labelFormatter={(l) => `Giro ${l}`}
                 />
-                <Legend wrapperStyle={{ fontSize: 11, paddingTop: 6 }} />
+                <Legend wrapperStyle={{ fontSize: 13, paddingTop: 6 }} />
                 <Line yAxisId="fuel" type="monotone" dataKey="fuel_l" name="Carburante (L)" stroke="#00d4ff" strokeWidth={2} dot={{ r: 2 }} connectNulls />
                 <Line yAxisId="temp" type="monotone" dataKey="track_temp_c" name="Asfalto (°C)" stroke="#f5a623" strokeWidth={2} dot={{ r: 2 }} connectNulls />
                 <Line yAxisId="temp" type="monotone" dataKey="air_temp_c" name="Aria (°C)" stroke="#4ade80" strokeWidth={2} dot={{ r: 2 }} connectNulls />

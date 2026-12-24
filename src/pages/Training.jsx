@@ -49,7 +49,7 @@ export default function Training() {
   const readinessTrackId = data?.readiness_track_id || null;
 
   return (
-    <div className={styles.container}>
+    <div className={`${styles.container} ${view === 'log' ? styles.containerWide : ''}`}>
       <header className={styles.header}>
         <div className={styles.eyebrow}>TRAINING · {activeSim}</div>
         <h1 className={styles.title}>Allenamento</h1>
