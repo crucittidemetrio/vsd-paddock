@@ -1099,7 +1099,7 @@ async function runDiscordAutomations() {
 }
 
 
-// ── Piano della settimana in DM (01/01/2027) ──
+// ── Piano della settimana in DM (01/01/2027, cron notif-weekly-plan lunedì 07:00 UTC) ──
 // Ogni lunedì: per ogni pilota attivo con Discord collegato, il piano
 // calcolato da training_weekly_plan (stesso della pagina Allenamento).
 const fmtLap = (ms: number | null) => {
