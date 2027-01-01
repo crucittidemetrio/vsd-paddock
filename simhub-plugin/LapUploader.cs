@@ -65,7 +65,7 @@ namespace VsdLapDataLogger
             return sb.ToString();
         }
 
-        private static void Prop(StringBuilder sb, string k, string v)
+        internal static void Prop(StringBuilder sb, string k, string v)
         {
             sb.Append('"').Append(k).Append("\":");
             if (v == null) { sb.Append("null"); return; }
@@ -88,7 +88,7 @@ namespace VsdLapDataLogger
             sb.Append('"');
         }
 
-        private static void Num(StringBuilder sb, string k, double? v)
+        internal static void Num(StringBuilder sb, string k, double? v)
         {
             sb.Append('"').Append(k).Append("\":");
             if (v == null || double.IsNaN(v.Value) || double.IsInfinity(v.Value)) sb.Append("null");
@@ -98,7 +98,7 @@ namespace VsdLapDataLogger
 
     internal sealed class LapUploader : IDisposable
     {
-        public const string PluginVersion = "2.0.0";
+        public const string PluginVersion = "2.1.0";
         private const string Endpoint = "https://cjbwhrrtxhckbkyxfdgm.supabase.co/functions/v1/best-laps-add";
 
         private readonly string _folder;
@@ -111,6 +111,9 @@ namespace VsdLapDataLogger
         public string DeviceToken { get; private set; }
         public HashSet<string> EnabledSims { get; private set; }
         public bool IsConfigured => !string.IsNullOrWhiteSpace(DeviceToken);
+        // 01/01/2027 — invio della sessione completa (tutti i giri + settori)
+        // al registro allenamenti. Attivo di default; "auto_sessions": false lo spegne.
+        public bool AutoSessions { get; private set; } = true;
 
         public LapUploader(string vsdFolder)
         {
@@ -143,6 +146,7 @@ namespace VsdLapDataLogger
                 var tok = Regex.Match(text, "\"device_token\"\\s*:\\s*\"([^\"]*)\"");
                 DeviceToken = tok.Success ? tok.Groups[1].Value.Trim() : null;
                 var sims = Regex.Match(text, "\"auto_submit_sims\"\\s*:\\s*\\[([^\\]]*)\\]");
+                if (Regex.IsMatch(text, "\"auto_sessions\"\\s*:\\s*false")) AutoSessions = false;
                 if (sims.Success)
                 {
                     EnabledSims.Clear();
@@ -168,6 +172,19 @@ namespace VsdLapDataLogger
                 var ok = await SendAsync(json).ConfigureAwait(false);
                 if (ok) await FlushPendingAsync().ConfigureAwait(false);
                 else AppendPending(json);
+            });
+        }
+
+        // Sessione completa: JSON già pronto. In chiusura di SimHub (sync=true)
+        // non c'è tempo per la rete: va direttamente in coda e parte al prossimo avvio.
+        public void SubmitSession(string json, bool sync)
+        {
+            if (!IsConfigured || !AutoSessions || string.IsNullOrEmpty(json)) return;
+            if (sync) { AppendPending(json); Log("Sessione messa in coda per il prossimo avvio"); return; }
+            Task.Run(async () =>
+            {
+                var ok = await SendAsync(json).ConfigureAwait(false);
+                if (!ok) AppendPending(json);
             });
         }
 

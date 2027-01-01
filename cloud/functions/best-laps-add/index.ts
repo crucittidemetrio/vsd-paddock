@@ -282,6 +282,7 @@ async function promoteInboxLap(svc: any, row: any): Promise<{ status: string; la
     lap_time_ms: row.lap_time_ms, lap_time_display: msToLapDisplay(row.lap_time_ms),
     set_date: String(row.created_at || new Date().toISOString()).split('T')[0],
     conditions: 'dry', air_temp_c: row.air_temp_c, track_temp_c: row.track_temp_c,
+    sector1_ms: row.sector1_ms ?? null, sector2_ms: row.sector2_ms ?? null, sector3_ms: row.sector3_ms ?? null,
     session_type: row.session_type || 'practice', verified_at: new Date().toISOString(),
     notes: 'Auto SimHub' + (row.plugin_version ? ' v' + row.plugin_version : ''),
   }).select().maybeSingle();
@@ -347,6 +348,58 @@ async function handleAutoSubmit(svc: any, dev: { driver_id: string; team_id: str
   }
   const res = await promoteInboxLap(svc, row);
   return json({ ok: true, data: { status: res.status, track_id: trackId, car_id: carId, team_record: !!res.isTeamRecord } });
+}
+
+
+// ── Sessione completa dal plugin (01/01/2027) ──
+// Il plugin Lap Data Logger a fine sessione invia tutti i giri (con settori
+// quando il gioco li fornisce): diventa una riga del registro allenamenti,
+// senza caricamenti manuali. Stessa chiave → nessun duplicato ai reinvii.
+const SESSION_SIMS = new Set(['LMU', 'ACE', 'IRC']); // quelli ammessi da training_sessions
+function medianOf(v: number[]) { if (!v.length) return null; const s = [...v].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); }
+function stdevOf(v: number[]) { if (v.length < 2) return null; const mean = v.reduce((a, b) => a + b, 0) / v.length; return Math.round(Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (v.length - 1))); }
+
+async function handleSessionSubmit(svc: any, dev: { driver_id: string; team_id: string }, p: any): Promise<Response> {
+  const sim = String(p?.sim || '').toUpperCase();
+  if (!SESSION_SIMS.has(sim)) return json({ ok: true, data: { status: 'skipped', reason: 'sim non gestito dal registro: ' + sim } });
+  const key = String(p?.session_key || '').trim().slice(0, 120);
+  if (!key) return json({ ok: false, error: 'session_key obbligatoria' }, 400);
+  const raw = Array.isArray(p?.laps) ? p.laps.slice(0, 400) : [];
+  const valid = raw.filter((l: any) => l && l.valid !== false && l.pit !== true && Number(l.ms) >= 20000 && Number(l.ms) <= 1800000);
+  if (valid.length < 3) return json({ ok: true, data: { status: 'skipped', reason: 'meno di 3 giri validi' } });
+
+  const { data: drv } = await svc.from('drivers').select('id, removed_at').eq('id', dev.driver_id).eq('team_id', dev.team_id).maybeSingle();
+  if (!drv || drv.removed_at) return json({ ok: false, error: 'Pilota non attivo' }, 403);
+
+  const rawTrack = String(p?.track || '').trim();
+  const rawCar = String(p?.car || '').trim();
+  const [trackId, carId] = await Promise.all([
+    resolveName(svc, dev.team_id, sim, 'track', [rawTrack, p?.track_alt, p?.track_name].filter(Boolean)),
+    rawCar ? resolveName(svc, dev.team_id, sim, 'car', [rawCar, p?.car_alt].filter(Boolean)) : Promise.resolve(null),
+  ]);
+  if (!trackId) return json({ ok: true, data: { status: 'unmapped', reason: 'pista non riconosciuta: ' + rawTrack } });
+
+  const laps = valid.map((l: any) => Math.round(Number(l.ms)));
+  const sectors = valid.map((l: any) => [numOrNull(l.s1), numOrNull(l.s2), numOrNull(l.s3)].map((x) => (x === null ? null : Math.round(x))));
+  const hasSectors = sectors.some((x: any[]) => x.every((v) => v !== null && v > 0));
+  const sorted = [...laps].sort((a, b) => a - b);
+  const total = raw.length;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(p?.date || '')) ? String(p.date) : new Date().toISOString().slice(0, 10);
+  const st = mapSessionType(p?.session_type);
+
+  const { data, error } = await svc.from('training_sessions').upsert({
+    team_id: dev.team_id, driver_id: dev.driver_id, sim, track_id: trackId, car_id: carId,
+    session_date: date, kind: st === 'race' ? 'race' : laps.length >= 15 ? 'long_run' : 'drill',
+    laps_ms: laps, invalid_laps: Math.max(0, total - laps.length),
+    best_ms: sorted[0], median5_ms: medianOf(sorted.slice(0, 5)), stdev10_ms: stdevOf(sorted.slice(0, 10)),
+    valid_pct: total ? Math.round((laps.length / total) * 10000) / 100 : null,
+    lap_sectors: hasSectors ? sectors : null,
+    auto_key: key,
+    insight: 'Registrata in automatico dal plugin SimHub' + (p?.plugin_version ? ' v' + String(p.plugin_version).slice(0, 20) : ''),
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'driver_id,auto_key' }).select('id').maybeSingle();
+  if (error) return json({ ok: false, error: error.message }, 400);
+  return json({ ok: true, data: { status: 'saved', session_id: data?.id, laps: laps.length, sectors: hasSectors } });
 }
 
 async function handleInboxAction(svc: any, me: any, payload: any): Promise<Response> {
@@ -428,6 +481,7 @@ Deno.serve(async (req: Request) => {
     const device = await verifyDeviceToken(bearer);
     if (device) {
       const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      if (payload?.kind === 'session') return await handleSessionSubmit(svc, device, payload);
       return await handleAutoSubmit(svc, device, payload);
     }
 

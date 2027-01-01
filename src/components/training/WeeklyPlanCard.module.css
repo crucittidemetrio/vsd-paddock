@@ -16,3 +16,8 @@
 .tasks li strong { display: block; }
 .tasks li span { color: var(--color-text-muted); font-size: .9rem; }
 .foot { margin: 12px 0 0; font-size: .78rem; color: var(--color-text-dim, #7d8aa6); }
+.sectors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; max-width: 420px; }
+.sector, .sectorWorst { border: 1px solid var(--color-border, #24315a); border-radius: 10px; padding: 6px 10px; display: grid; gap: 2px; }
+.sectorWorst { border-color: #f6c453; background: rgba(246, 196, 83, .08); }
+.sector span, .sectorWorst span { font-size: .72rem; color: var(--color-text-muted); }
+.sectorWorst b { color: #f6c453; }

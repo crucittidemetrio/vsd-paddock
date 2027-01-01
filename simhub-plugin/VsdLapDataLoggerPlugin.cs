@@ -209,6 +209,12 @@ namespace VsdLapDataLogger
         private bool _sawLapValidTrue;
         private readonly Dictionary<string, double> _sessionBest = new Dictionary<string, double>();
 
+        // 01/01/2027 — sessione completa per il registro allenamenti del Paddock
+        private sealed class SessLap { public double Ms; public double? S1, S2, S3; public bool Valid, Pit; }
+        private readonly List<SessLap> _sessLaps = new List<SessLap>();
+        private string _sessKey, _sessSim, _sessTrack, _sessTrackAlt, _sessTrackName, _sessCar, _sessCarAlt, _sessType;
+        private DateTime _sessStartUtc, _lastLapUtc;
+
         // ─── Lifecycle ───
 
         public void Init(PluginManager pluginManager)
@@ -245,6 +251,7 @@ namespace VsdLapDataLogger
 
         public void End(PluginManager pluginManager)
         {
+            try { FlushSession(true); } catch { }
             _writer?.Flush();
             _writer?.Dispose();
             _writer = null;
@@ -262,6 +269,11 @@ namespace VsdLapDataLogger
 
         public void DataUpdate(PluginManager pluginManager, ref GameData data)
         {
+            // Sessione ferma da 10 minuti (o gioco chiuso): si invia quello che c'è.
+            if (_sessLaps.Count > 0 && (DateTime.UtcNow - _lastLapUtc).TotalMinutes >= 10)
+            {
+                try { FlushSession(false); } catch { }
+            }
             if (data == null || !data.GameRunning || _writer == null) return;
 
             _sim = SimNames.FromGameName(data.GameName);
@@ -376,6 +388,87 @@ namespace VsdLapDataLogger
             _writer.WriteLine(line);
 
             TrySubmit(pluginManager, lapTimeMs, sector1Ms, sector2Ms, sector3Ms, airTemp, trackTemp);
+            try { AddSessionLap(pluginManager, lapTimeMs, sector1Ms, sector2Ms, sector3Ms); } catch { }
+        }
+
+        // ─── Sessione completa (01/01/2027) ───
+        // Ogni giro (anche non valido, marcato) entra nella sessione corrente;
+        // cambio di pista/auto/tipo sessione, 10 minuti di pausa o chiusura di
+        // SimHub la inviano al Paddock, che la salva nel registro allenamenti.
+        // Settori: quelli forniti dal gioco; se mancano restano vuoti.
+        private void AddSessionLap(PluginManager pm, double lapTimeMs, double? s1, double? s2, double? s3)
+        {
+            if (_uploader == null || !_uploader.IsConfigured || !_uploader.AutoSessions) return;
+            var trackId = ReadString(pm, PropertyNames.TrackId);
+            var carModel = ReadString(pm, PropertyNames.CarModel);
+            var carId = ReadString(pm, PropertyNames.CarId);
+            var car = string.IsNullOrWhiteSpace(carModel) ? carId : carModel;
+            var sessionType = ReadString(pm, PropertyNames.SessionTypeName);
+            if (string.IsNullOrWhiteSpace(trackId)) return;
+
+            var key = _sim + "|" + trackId + "|" + car + "|" + sessionType;
+            if (_sessKey != null && key != _sessKey) FlushSession(false);
+            if (_sessLaps.Count == 0)
+            {
+                _sessKey = key;
+                _sessSim = _sim;
+                _sessTrack = trackId;
+                _sessTrackAlt = NullIfEmpty(ReadString(pm, PropertyNames.TrackIdWithConfig));
+                _sessTrackName = NullIfEmpty((ReadString(pm, PropertyNames.TrackName) + " " + ReadString(pm, PropertyNames.TrackConfig)).Trim());
+                _sessCar = NullIfEmpty(car);
+                _sessCarAlt = string.IsNullOrWhiteSpace(carModel) ? null : NullIfEmpty(carId);
+                _sessType = NullIfEmpty(sessionType);
+                _sessStartUtc = DateTime.UtcNow;
+            }
+            _sessLaps.Add(new SessLap
+            {
+                Ms = lapTimeMs, S1 = s1, S2 = s2, S3 = s3,
+                Valid = !_lapInvalidAccum, Pit = _lapInPitsAccum,
+            });
+            _lastLapUtc = DateTime.UtcNow;
+        }
+
+        private void FlushSession(bool sync)
+        {
+            if (_sessLaps.Count == 0) return;
+            var laps = new List<SessLap>(_sessLaps);
+            _sessLaps.Clear();
+            var key = _sessKey;
+            _sessKey = null;
+            if (_uploader == null) return;
+            var valid = 0;
+            foreach (var l in laps) if (l.Valid && !l.Pit) valid++;
+            if (valid < 3) return; // troppo poco per dire qualcosa
+
+            var sb = new System.Text.StringBuilder();
+            sb.Append('{');
+            LapSubmission.Prop(sb, "kind", "session"); sb.Append(',');
+            LapSubmission.Prop(sb, "session_key", _sessionId + "|" + key + "|" + _sessStartUtc.ToString("HHmmss", CultureInfo.InvariantCulture)); sb.Append(',');
+            LapSubmission.Prop(sb, "sim", _sessSim); sb.Append(',');
+            LapSubmission.Prop(sb, "track", _sessTrack); sb.Append(',');
+            LapSubmission.Prop(sb, "track_alt", _sessTrackAlt); sb.Append(',');
+            LapSubmission.Prop(sb, "track_name", _sessTrackName); sb.Append(',');
+            LapSubmission.Prop(sb, "car", _sessCar); sb.Append(',');
+            LapSubmission.Prop(sb, "car_alt", _sessCarAlt); sb.Append(',');
+            LapSubmission.Prop(sb, "session_type", _sessType); sb.Append(',');
+            LapSubmission.Prop(sb, "date", _sessStartUtc.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)); sb.Append(',');
+            LapSubmission.Prop(sb, "plugin_version", LapUploader.PluginVersion); sb.Append(',');
+            sb.Append("\"laps\":[");
+            for (var i = 0; i < laps.Count; i++)
+            {
+                var l = laps[i];
+                if (i > 0) sb.Append(',');
+                sb.Append('{');
+                LapSubmission.Num(sb, "ms", l.Ms); sb.Append(',');
+                LapSubmission.Num(sb, "s1", l.S1); sb.Append(',');
+                LapSubmission.Num(sb, "s2", l.S2); sb.Append(',');
+                LapSubmission.Num(sb, "s3", l.S3); sb.Append(',');
+                sb.Append("\"valid\":").Append(l.Valid ? "true" : "false").Append(',');
+                sb.Append("\"pit\":").Append(l.Pit ? "true" : "false");
+                sb.Append('}');
+            }
+            sb.Append("]}");
+            _uploader.SubmitSession(sb.ToString(), sync);
         }
 
         // Invia il giro solo se: plugin configurato, giro pulito (no box, non

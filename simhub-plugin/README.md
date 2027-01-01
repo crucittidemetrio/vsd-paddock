@@ -24,6 +24,18 @@ SimHub dopo l'update — è normale per un file non firmato digitalmente,
 clicca "Ulteriori informazioni" → "Esegui comunque" (stesso discorso già
 fatto per companion/vsd-pitwall-bridge, vedi i rispettivi README).
 
+## Sessioni automatiche con settori (v2.1.0, 01/01/2027)
+
+Con il device token configurato, a fine sessione il plugin invia al Paddock
+**tutti i giri** (validi e no, con i settori S1/S2/S3 quando il gioco li
+fornisce) per LMU, AC EVO e iRacing, per qualunque auto e classe. Il Paddock
+li salva nel registro allenamenti: giro ideale, settore in cui perdi tempo e
+costanza compaiono da soli nel piano della settimana.
+
+La sessione parte quando cambi pista, auto o tipo di sessione, dopo 10 minuti
+senza giri o alla chiusura di SimHub (in quel caso al prossimo avvio). Per
+disattivarla: `"auto_sessions": false` in `config.json`.
+
 ## Best lap automatici (v2.0.0, 20/10/2026)
 
 Il plugin invia da solo al Paddock i giri validi di **Assetto Corsa EVO**

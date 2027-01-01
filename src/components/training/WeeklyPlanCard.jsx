@@ -39,9 +39,20 @@ export default function WeeklyPlanCard() {
         <div className={styles.stats}>
           {p.my_best_ms && <div><span>Il tuo best</span><b>{formatLapMs(p.my_best_ms)}</b></div>}
           {p.target_ms && <div className={styles.target}><span>Obiettivo</span><b>{formatLapMs(p.target_ms)}</b></div>}
+          {p.ideal_ms && <div><span>Giro ideale (settori migliori)</span><b>{formatLapMs(p.ideal_ms)}</b></div>}
           {p.ref_ms && <div><span>Riferimento · {p.ref_name}</span><b>{formatLapMs(p.ref_ms)}</b></div>}
           {p.gap_pct > 0 && <div><span>Distacco</span><b>+{p.gap_pct}%</b></div>}
           {ls?.stdev10_ms != null && <div><span>Scarto medio (10 giri)</span><b>±{(ls.stdev10_ms / 1000).toFixed(2)} s</b></div>}
+        </div>
+      )}
+
+      {Array.isArray(p.sector_gain_ms) && p.sector_gain_ms.some(g => g > 0) && (
+        <div className={styles.sectors} aria-label="Tempo recuperabile per settore">
+          {p.sector_gain_ms.map((g, i) => (
+            <div key={i} className={i + 1 === p.worst_sector ? styles.sectorWorst : styles.sector}>
+              <span>S{i + 1}</span><b>{g > 0 ? `−${(g / 1000).toFixed(2)} s` : '✓'}</b>
+            </div>
+          ))}
         </div>
       )}
 

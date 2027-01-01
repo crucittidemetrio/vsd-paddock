@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: supabase/setup-cli@v1
         with:
           version: latest
@@ -43,7 +43,10 @@ jobs:
           elif [ "$MODE" != "changed" ]; then
             FNS="$MODE"
           else
-            FNS=$(git diff --name-only HEAD~1 HEAD -- cloud/functions | awk -F/ 'NF>3{print $3}' | sort -u)
+            # tutte le modifiche del push (anche più commit insieme), non solo l'ultimo
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE="HEAD~1"; fi
+            FNS=$(git diff --name-only "$BEFORE" HEAD -- cloud/functions | awk -F/ 'NF>3{print $3}' | sort -u)
           fi
           echo "fns=$(echo $FNS | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
           echo "Da pubblicare: $FNS"
