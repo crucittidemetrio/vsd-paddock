@@ -432,7 +432,19 @@ const SOCIAL_DIRECT_ACTIONS = new Set([
 ]);
 
 /** Azioni note SENZA equivalente Supabase (gap #326). */
+// Clash of Classes concluso (01/01/2027): le azioni di scrittura sono
+// ritirate per liberare slot Edge Function (limite 100 del piano free).
+// Le letture (classifica, iscritti, incidenti) restano attive.
+const ARCHIVED_MSG = 'Evento concluso: archivio in sola lettura.';
+const archived = () => fail(ARCHIVED_MSG);
+
 const NO_BACKEND_STUBS = {
+  'clash.participants.register': archived,
+  'clash.participants.add': archived,
+  'clash.participants.update': archived,
+  'clash.participants.remove': archived,
+  'clash.results.submitRound': archived,
+  'clash.incidents.report': archived,
   'presence.heartbeat': () => ok({ alive: true }),
   'presence.online': () => ok({ online: [] }),
 };
@@ -504,13 +516,7 @@ const ROUTING = {
   'raceCrews.remove': 'race-crews-remove',
   'training.insights': 'training-insights',
   'clash.participants.list': 'clash-participants-list',
-  'clash.participants.register': 'clash-participants-register',
-  'clash.participants.add': 'clash-participants-add',
-  'clash.participants.update': 'clash-participants-update',
-  'clash.participants.remove': 'clash-participants-remove',
-  'clash.results.submitRound': 'clash-results-submit-round',
   'clash.standings': 'clash-standings',
-  'clash.incidents.report': 'clash-incidents-report',
   'clash.incidents.list': 'clash-incidents-list',
 
   'interest.list': 'interest-list',

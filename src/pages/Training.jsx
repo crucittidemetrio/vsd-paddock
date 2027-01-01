@@ -4,6 +4,7 @@ import { useTracks } from '../hooks/useLookups';
 import { SIM_LIST } from '../utils/constants';
 import { formatTrack, formatGapPercent, formatDate, formatRaceDateTime, formatCountdown } from '../utils/format';
 import TrainingLog from './TrainingLog';
+import WeeklyPlanCard from '../components/training/WeeklyPlanCard';
 import styles from './Training.module.css';
 
 function lastSessionLabel(iso) {
@@ -68,6 +69,8 @@ export default function Training({ embedded = false }) {
           </button>
         ))}
       </div>
+
+      <WeeklyPlanCard />
 
       <div className={styles.tabs}>
         <button type="button" className={`${styles.tab} ${view === 'overview' ? styles.tabActive : ''}`} onClick={() => setView('overview')}>

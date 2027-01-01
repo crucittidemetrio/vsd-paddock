@@ -1098,7 +1098,54 @@ async function runDiscordAutomations() {
   return { ok: !!res.ok, sent: { members: members.length, events: events.length, forum: forum.length }, result: res };
 }
 
+
+// ── Piano della settimana in DM (01/01/2027) ──
+// Ogni lunedì: per ogni pilota attivo con Discord collegato, il piano
+// calcolato da training_weekly_plan (stesso della pagina Allenamento).
+const fmtLap = (ms: number | null) => {
+  if (!ms) return '—';
+  const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000), x = ms % 1000;
+  return `${m}:${String(s).padStart(2, '0')}.${String(x).padStart(3, '0')}`;
+};
+async function runWeeklyPlan() {
+  const sb = db();
+  const relayUrl = Deno.env.get('DISCORD_RELAY_URL');
+  const relaySecret = Deno.env.get('DISCORD_RELAY_SECRET');
+  if (!relayUrl || !relaySecret) return { ok: false, error: 'relay non configurato' };
+  const { data: drivers, error } = await sb.from('drivers')
+    .select('id, display_name, discord_id, status, removed_at, is_system_account')
+    .eq('status', 'active').not('discord_id', 'is', null);
+  if (error) return { ok: false, error: error.message };
+  let sent = 0; const failed: string[] = [];
+  for (const d of (drivers ?? []).filter((x: any) => !x.removed_at && !x.is_system_account)) {
+    const { data: p, error: e } = await sb.rpc('training_weekly_plan', { p_driver: d.id });
+    if (e || !p) { failed.push(`${d.display_name}: ${e?.message || 'vuoto'}`); continue; }
+    const where = p.race ? `${p.race.name}` : (p.track_name ? `${p.track_name} (ultima pista allenata)` : null);
+    const fields: any[] = [];
+    if (p.my_best_ms) fields.push({ name: 'Il tuo best', value: fmtLap(p.my_best_ms), inline: true });
+    if (p.target_ms) fields.push({ name: 'Obiettivo', value: fmtLap(p.target_ms), inline: true });
+    if (p.ref_ms) fields.push({ name: `Riferimento (${p.ref_name})`, value: fmtLap(p.ref_ms), inline: true });
+    if (p.consistency) fields.push({ name: 'Costanza', value: p.consistency, inline: true });
+    const tasks = (p.tasks || []).map((t: any, i: number) => `**${i + 1}. ${t.title}**\n${t.detail}`).join('\n\n');
+    const res = await fetch(relayUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-discord-relay-secret': relaySecret },
+      body: JSON.stringify({ discordId: String(d.discord_id), messagePayload: { embeds: [{
+        title: `🏁 Il tuo piano della settimana${where ? ' · ' + where : ''}`,
+        url: `${PADDOCK_URL}/analisi?vista=allenamento`,
+        description: tasks || 'Nessun compito questa settimana.',
+        fields, color: 0x00d9ff,
+        footer: { text: 'VSD Paddock · si aggiorna con i tuoi tempi e le sessioni registrate' },
+        timestamp: new Date().toISOString(),
+      }] } }),
+    }).catch((err) => ({ ok: false, statusText: String(err) } as any));
+    if ((res as Response).ok) sent++; else failed.push(`${d.display_name}: ${(res as any).status || ''} ${(res as any).statusText || ''}`);
+  }
+  return { ok: true, sent, failed };
+}
+
 const CHECKS: Record<string, () => Promise<unknown>> = {
+  weeklyPlan: runWeeklyPlan,
   birthday: runBirthdayCheck,
   weeklyDigest: runWeeklyDigest,
   sponsorFollowUp: runSponsorFollowUpDigest,

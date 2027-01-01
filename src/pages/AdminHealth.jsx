@@ -10,7 +10,7 @@ const LABELS = {
   'notif-birthday-daily': 'Compleanni', 'notif-weekly-digest': 'Riepilogo settimanale', 'notif-sponsor-follow-up': 'Promemoria sponsor',
   'notif-rsvp-reminder': 'Promemoria presenze', 'notif-skill-index-snapshot': 'Istantanea rating', 'notif-stint-notifications': 'Notifiche stint',
   'notif-upcoming-race-push': 'Avviso gara imminente', 'notif-team-session-reminder': 'Promemoria sessioni team', 'notif-roster-activity': 'Attività roster',
-  'notif-results-missing': 'Risultati mancanti', 'garage61-sync': 'Sync Garage61', 'notif-race-briefing': 'Briefing pre-gara',
+  'notif-results-missing': 'Risultati mancanti', 'garage61-sync': 'Sync Garage61', 'notif-race-briefing': 'Briefing pre-gara', 'notif-weekly-plan': 'Piano della settimana (DM)', 'discord-automations': 'Automazioni Discord',
 };
 
 function Dot({ ok, warn }) {

@@ -1,0 +1,18 @@
+.card { border: 1px solid rgba(0, 212, 255, .35); border-radius: 16px; padding: 18px 20px; margin: 16px 0;
+  background: radial-gradient(circle at 0 0, rgba(0, 212, 255, .12), transparent 55%), var(--vsd-bg-elevated, #0d1428); }
+.head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.kicker { font-family: var(--font-mono, monospace); font-size: .72rem; letter-spacing: .18em; text-transform: uppercase; color: var(--vsd-cyan); }
+.title { margin: 4px 0 0; font-size: 1.15rem; }
+.badge { font-size: .78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid currentColor; }
+.c_ottima { color: #3ddc84; }
+.c_buona { color: #f6c453; }
+.c_da_migliorare { color: var(--vsd-red, #ff3b4e); }
+.stats { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 14px 0 4px; }
+.stats div { display: grid; gap: 2px; }
+.stats span { font-size: .72rem; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: .06em; }
+.stats b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.target b { color: var(--vsd-cyan); }
+.tasks { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+.tasks li strong { display: block; }
+.tasks li span { color: var(--color-text-muted); font-size: .9rem; }
+.foot { margin: 12px 0 0; font-size: .78rem; color: var(--color-text-dim, #7d8aa6); }
