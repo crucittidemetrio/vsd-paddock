@@ -154,7 +154,7 @@ namespace VsdLapDataLogger
                         EnabledSims.Add(m.Groups[1].Value.Trim());
                 }
                 Log(IsConfigured
-                    ? "Invio automatico attivo per: " + string.Join(", ", EnabledSims)
+                    ? "Plugin v" + PluginVersion + " · best lap automatici per: " + string.Join(", ", EnabledSims) + (AutoSessions ? " · sessioni automatiche attive" : " · sessioni automatiche spente")
                     : "Nessun device token in config.json: invio automatico disattivato (solo CSV)");
             }
             catch (Exception e)

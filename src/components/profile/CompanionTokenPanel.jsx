@@ -33,7 +33,7 @@ export default function CompanionTokenPanel() {
   // Documenti\VSD Paddock\ sovrascrivendo quello vuoto creato dal plugin.
   function handleDownloadConfig() {
     if (!revealed) return;
-    const body = JSON.stringify({ device_token: revealed.token, auto_submit_sims: ['ACE'] }, null, 2) + '\n';
+    const body = JSON.stringify({ device_token: revealed.token, auto_submit_sims: ['ACE', 'LMU', 'IRC'], auto_sessions: true }, null, 2) + '\n';
     const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
