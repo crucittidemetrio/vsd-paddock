@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { getSupabaseClient } from '../api/supabaseClient';
 import { useCandidates, useAddCandidate, useUpdateCandidate, useRemoveCandidate } from '../hooks/useCandidates';
 import styles from './AdminCandidates.module.css';
 
@@ -229,6 +231,7 @@ function CandidateRow({ candidate: c, onStatusChange, onNotesBlur, onRemove }) {
             <option key={s.value} value={s.value}>{s.label}</option>
           ))}
         </select>
+        {c.status !== 'accepted' && c.status !== 'rejected' && <AcceptCreate candidate={c} />}
         <button
           type="button"
           className={styles.deleteBtn}
@@ -239,5 +242,63 @@ function CandidateRow({ candidate: c, onStatusChange, onNotesBlur, onRemove }) {
         </button>
       </div>
     </div>
+  );
+}
+
+// "Accetta e crea pilota" (01/01/2027): crea la scheda pilota dalla
+// candidatura (codice VSD libero, nome abbreviato, simulatori) e segna la
+// candidatura come accettata. Basta lo username Discord: al primo
+// "Accedi con Discord" il pilota viene riconosciuto e collegato da solo.
+function AcceptCreate({ candidate: c }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ discord_username: c.discord_username || '', race_number: '', status: 'trial' });
+  const [done, setDone] = useState(null);
+  const create = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await getSupabaseClient().rpc('candidate_accept_create', {
+        p: { candidate_id: c.candidate_id, ...f },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data) => {
+      setDone(data);
+      qc.invalidateQueries({ queryKey: ['candidates'] });
+      qc.invalidateQueries({ queryKey: ['drivers'] });
+    },
+  });
+
+  if (done) {
+    return (
+      <div className={styles.acceptDone}>
+        ✓ Creato <strong>{done.driver_code}</strong> · {done.display_name}
+        <span>Al primo accesso con Discord ({done.discord_username}) vedrà le sezioni piloti.</span>
+      </div>
+    );
+  }
+  if (!open) {
+    return <button type="button" className={styles.acceptBtn} onClick={() => setOpen(true)}>Accetta e crea pilota</button>;
+  }
+  return (
+    <form className={styles.acceptForm} onSubmit={e => { e.preventDefault(); create.mutate(); }}>
+      <label>Username Discord
+        <input value={f.discord_username} onChange={e => setF({ ...f, discord_username: e.target.value })} placeholder="es. mario_rossi" required />
+      </label>
+      <label>Numero di gara
+        <input type="number" min="1" max="999" value={f.race_number} onChange={e => setF({ ...f, race_number: e.target.value })} placeholder="facoltativo" />
+      </label>
+      <label>Stato
+        <select value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
+          <option value="trial">In prova</option>
+          <option value="active">Attivo</option>
+        </select>
+      </label>
+      <div className={styles.acceptActions}>
+        <button type="submit" className={styles.acceptBtn} disabled={create.isPending}>{create.isPending ? 'Creo…' : 'Conferma'}</button>
+        <button type="button" className={styles.acceptCancel} onClick={() => setOpen(false)}>Annulla</button>
+      </div>
+      {create.error && <div className={styles.acceptError}>{create.error.message}</div>}
+    </form>
   );
 }

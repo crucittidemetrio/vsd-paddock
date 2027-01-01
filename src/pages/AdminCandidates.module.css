@@ -314,3 +314,15 @@
     justify-content: space-between;
   }
 }
+
+/* ── Accetta e crea pilota (01/01/2027) ── */
+.acceptBtn { background: var(--vsd-cyan, #00d4ff); color: #04121f; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 700; font-size: .82rem; cursor: pointer; white-space: nowrap; }
+.acceptBtn:disabled { opacity: .6; cursor: wait; }
+.acceptForm { display: grid; gap: 6px; min-width: 220px; padding: 10px; border: 1px dashed var(--vsd-cyan, #00d4ff); border-radius: 10px; }
+.acceptForm label { display: grid; gap: 3px; font-size: .75rem; color: var(--color-text-muted); }
+.acceptForm input, .acceptForm select { background: var(--vsd-bg, #060d1f); color: var(--color-text, #e8f1ff); border: 1px solid var(--color-border-strong, #2a3a5c); border-radius: 6px; padding: 5px 8px; font-size: .85rem; }
+.acceptActions { display: flex; gap: 6px; }
+.acceptCancel { background: transparent; border: 1px solid var(--color-border, #24315a); color: var(--color-text-muted); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: .82rem; }
+.acceptError { color: var(--vsd-red, #ff3b4e); font-size: .78rem; }
+.acceptDone { display: grid; gap: 2px; font-size: .82rem; color: #3ddc84; max-width: 240px; }
+.acceptDone span { color: var(--color-text-muted); font-size: .75rem; }
