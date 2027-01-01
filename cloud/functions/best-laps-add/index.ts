@@ -377,7 +377,17 @@ async function handleSessionSubmit(svc: any, dev: { driver_id: string; team_id: 
     resolveName(svc, dev.team_id, sim, 'track', [rawTrack, p?.track_alt, p?.track_name].filter(Boolean)),
     rawCar ? resolveName(svc, dev.team_id, sim, 'car', [rawCar, p?.car_alt].filter(Boolean)) : Promise.resolve(null),
   ]);
-  if (!trackId) return json({ ok: true, data: { status: 'unmapped', reason: 'pista non riconosciuta: ' + rawTrack } });
+  if (!trackId) {
+    // non si perde: resta in attesa finché lo staff non abbina la pista
+    // (trigger su sim_name_aliases → auto_session_process la salva da sola)
+    await svc.from('auto_session_inbox').insert({
+      team_id: dev.team_id, driver_id: dev.driver_id, sim,
+      raw_track: rawTrack || null, raw_track_alt: [p?.track_alt, p?.track_name].filter(Boolean).join(' | ') || null,
+      raw_car: rawCar || null, raw_car_alt: p?.car_alt ? String(p.car_alt) : null,
+      payload: { ...p, laps: raw },
+    });
+    return json({ ok: true, data: { status: 'unmapped', reason: 'pista non riconosciuta: ' + rawTrack + ' (sessione in attesa di abbinamento)' } });
+  }
 
   const laps = valid.map((l: any) => Math.round(Number(l.ms)));
   const sectors = valid.map((l: any) => [numOrNull(l.s1), numOrNull(l.s2), numOrNull(l.s3)].map((x) => (x === null ? null : Math.round(x))));
